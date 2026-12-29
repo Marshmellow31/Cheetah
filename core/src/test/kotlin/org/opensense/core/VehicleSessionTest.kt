@@ -2,8 +2,9 @@ package org.opensense.core
 
 import org.junit.Test
 import kotlin.test.*
-import org.opensense.core.model.InfotainmentFamily.*
+import org.opensense.core.model.*
 import org.opensense.core.protocol.*
+import org.opensense.core.session.*
 
 /** Synthetic streams and fixed APK-derived command vectors; no vehicle captures. */
 class VehicleSessionTest {
@@ -13,32 +14,26 @@ class VehicleSessionTest {
         val logical = listOf(id, (id + p.size + p.sum()) % 256, p.size) + p.toList()
         return logical.flatMap { listOf((80 + it / 16).toByte(), (80 + it % 16).toByte()) }.toByteArray()
     }
-    @Test fun legacyGoldenVectorsMatchRecoveredGenerators() {
-        // CRCs independently cross-checked using Python binascii.crc_hqx, init 0.
-        assertContentEquals(hex("ed0101001105010101e078ee"), VehicleCommands.startup(LEGACY))
-        assertContentEquals(hex("ed0101012002010101524aee"), VehicleCommands.legacyRequest(2, 1))
-        assertContentEquals(hex("ed0101001104010102a6afee"), VehicleCommands.media(LEGACY, MediaAction.NEXT))
-        assertContentEquals(hex("ed010100110402012d2a72ee"), VehicleCommands.volume(LEGACY, 45))
-    }
     @Test fun newerGoldenVectorsKeepTransmitAndReceiveDirectionsDistinct() {
-        assertContentEquals(hex("02 0e 03 0a 00 06 00 00 00 01 00 01 00 01 00 02 00 01"), VehicleCommands.startup(NEW))
+        assertContentEquals(hex("02 0e 03 0a 00 06 00 00 00 01 00 01 00 01 00 02 00 01"), VehicleCommands.configuration())
         assertContentEquals(hex("00 01 00 02 00 01 00 00"), VehicleCommands.pollReply())
-        assertContentEquals(hex("01 01 01 05 00 01 00 03"), VehicleCommands.media(NEW, MediaAction.NEXT))
-        assertContentEquals(hex("01 02 01 06 00 01 00 03"), VehicleCommands.media(NEW, MediaAction.BLUETOOTH))
-        assertContentEquals(hex("01 05 03 04 00 01 01 0e"), VehicleCommands.volume(NEW, 30))
+        assertContentEquals(hex("00 00 00 01 00 01 00 00"), VehicleCommands.hello())
+        assertContentEquals(hex("00 00 00 02 00 01 00 01"), VehicleCommands.goodbye())
+        assertContentEquals(hex("00 03 00 0f 00 01 00 0b"), VehicleCommands.page(HeadUnitPage.VEHICLE))
+        assertContentEquals(hex("01 01 01 05 00 01 00 03"), VehicleCommands.media(MediaAction.NEXT))
+        assertContentEquals(hex("01 02 01 06 00 01 00 03"), VehicleCommands.media(MediaAction.BLUETOOTH))
+        assertContentEquals(hex("01 05 03 04 00 01 01 0e"), VehicleCommands.volume(30))
         assertTrue(VehicleCommands.climate(ClimateSwitch.AC, true).all { it in 0..15 })
     }
     @Test fun newerTemperatureMatchesSmaliSelector38AndDecimalPointEncoding() {
         assertContentEquals(hex("02 06 07 03 00 04 00 00 01 06 02 0e 00 05"), VehicleCommands.temperature(22.5))
         assertFailsWith<IllegalArgumentException> { VehicleCommands.temperature(22.3) }
         assertFailsWith<IllegalArgumentException> { VehicleCommands.temperature(16.5) }
-        assertFailsWith<IllegalArgumentException> { VehicleCommands.volume(NEW, 31) }
-        assertFailsWith<IllegalArgumentException> { VehicleCommands.volume(LEGACY, 46) }
+        assertFailsWith<IllegalArgumentException> { VehicleCommands.volume(31) }
     }
     @Test fun radioMuteIsDistinctFromMusicPlaybackOnNewBlueSense() {
-        assertContentEquals(hex("01 01 01 08 00 01 00 06"), VehicleCommands.radioMute(NEW, true))
-        assertContentEquals(hex("01 01 01 07 00 01 00 05"), VehicleCommands.radioMute(NEW, false))
-        assertContentEquals(VehicleCommands.media(LEGACY, MediaAction.PLAY), VehicleCommands.radioMute(LEGACY, true))
+        assertContentEquals(hex("01 01 01 08 00 01 00 06"), VehicleCommands.radioMute(true))
+        assertContentEquals(hex("01 01 01 07 00 01 00 05"), VehicleCommands.radioMute(false))
     }
     @Test fun radioPresetSelectionAndStorageHaveDifferentCommandsAndFrequencyChecksum() {
         assertContentEquals(hex("01 09 01 0c 00 01 00 02"), VehicleCommands.radioPreset(2))
@@ -46,48 +41,8 @@ class VehicleSessionTest {
         // AM frequency is summed as a 16-bit number in the original outgoing generator.
         assertContentEquals(hex("02 00 03 0d 00 05 00 02 00 03 0e 08 02 0e 00 00"), VehicleCommands.storeRadioPreset(2, 1000, 0))
     }
-    @Test fun newerPollHandshakeIsFragmentSafeAndConfigurationSentOnce() {
-        val session = VehicleSession(NEW)
-        val poll = newerIncoming(1, 0)
-        assertEquals(0, session.receive(poll.copyOfRange(0, 3)).accepted)
-        assertFalse(session.ready)
-        val first = session.receive(poll.copyOfRange(3, poll.size))
-        assertTrue(session.ready)
-        assertEquals(2, first.writes.size)
-        assertEquals(1000, first.writes.first().delayMillis)
-        assertContentEquals(VehicleCommands.pollReply(), first.writes.first().bytes)
-        assertEquals(1, session.receive(poll).writes.size)
-        session.receive(newerIncoming(1, 1)); assertTrue(session.busy)
-        session.receive(poll); assertFalse(session.busy)
-    }
-    @Test fun legacyHandshakeRequiresStartupAckAndRejectsNack() {
-        val session = VehicleSession(LEGACY)
-        session.receive(VehicleCommands.legacy(1, 4, 1, listOf(1)))
-        assertFalse(session.ready)
-        val ack = session.receive(VehicleCommands.legacy(1, 5, 1, listOf(1)))
-        assertTrue(session.ready); assertEquals(9, ack.writes.size)
-        assertTrue(session.receive(VehicleCommands.legacy(2, 5, 1, listOf(1))).fatal)
-        assertTrue(session.receive(VehicleCommands.legacy(1, 5, 1, listOf(1))).writes.isEmpty())
-    }
-    @Test fun legacyStatusIsChecksumCheckedAndNotSimulated() {
-        val session = VehicleSession(LEGACY)
-        val packet = VehicleCommands.legacy(0x21, 2, 1, listOf(1, 0, 1, 1, 156, 0, 20))
-        val corrupt = packet.copyOf().also { it[8] = 7 }
-        assertTrue(session.receive(corrupt).rejected > 0); assertNull(session.vehicle.range)
-        session.receive(packet)
-        assertEquals(412, session.vehicle.range); assertNull(session.vehicle.climate)
-        assertEquals(0, session.vehicle.parkLamp)
-    }
-    @Test fun shortLegacyPayloadDoesNotInventFieldsOrCrash() {
-        val session = VehicleSession(LEGACY)
-        session.receive(VehicleCommands.legacy(0x21, 3, 1, listOf(1)))
-        assertNull(session.vehicle.climate)
-        session.receive(VehicleCommands.legacy(0x21, 3, 1, listOf(3, 1, 0, 1, 1, 0, 124, 70)))
-        assertEquals(22.0, session.vehicle.climate?.target)
-        assertEquals(30.0, session.vehicle.climate?.outside)
-    }
     @Test fun newerFuelAndMediaHaveExactLengthsAndIndependentFields() {
-        val session = VehicleSession(NEW)
+        val session = VehicleSession()
         session.receive(newerIncoming(10, 0, 14, 46, 5, 0, 1, 156))
         assertEquals(412, session.vehicle.range); assertEquals("14.5", session.vehicle.economy)
         session.receive(newerIncoming(20, 0, 1, 0, 3, 0, 12))
@@ -96,36 +51,15 @@ class VehicleSessionTest {
         assertEquals(412, session.vehicle.range)
     }
     @Test fun newestClimateShapeDecodesStatusButDoesNotPretendUnitsAreKnown() {
-        val session = VehicleSession(NEW)
+        val session = VehicleSession()
         val p = IntArray(21); p[1] = 1; p[5] = 4; p[8] = 22; p[9] = 46; p[10] = 5
         session.receive(newerIncoming(37, *p))
         assertEquals(22.5, session.vehicle.climate?.target); assertEquals(true, session.vehicle.climate?.ac)
         assertNull(session.celsius)
         session.receive(newerIncoming(9, 0, 0)); assertEquals(true, session.celsius)
     }
-    @Test fun invalidNewerStreamIsFatalAndCannotSelfRealign() {
-        val session = VehicleSession(NEW)
-        assertTrue(session.receive(byteArrayOf(0)).fatal)
-        assertEquals(0, session.receive(newerIncoming(10, 0, 14, 46, 5, 0, 1, 156)).accepted)
-        assertNull(session.vehicle.range)
-    }
-    @Test fun individualReadingsExpireWhilePollsContinue() {
-        var now = 0L
-        val session = VehicleSession(NEW) { now }
-        session.receive(newerIncoming(10, 0, 14, 46, 5, 0, 1, 156))
-        now = 19000; session.receive(newerIncoming(1, 0)); assertEquals(412, session.expire().range)
-        now = 21000; session.receive(newerIncoming(1, 0)); assertNull(session.expire().range)
-        assertTrue(session.ready)
-    }
-    @Test fun truncatedButChecksummedMessagesCannotRefreshOlderReadings() {
-        var now = 0L
-        val session = VehicleSession(NEW) { now }
-        session.receive(newerIncoming(10, 0, 14, 46, 5, 0, 1, 156))
-        now = 19000; session.receive(newerIncoming(10, 1))
-        now = 21000; assertNull(session.expire().range)
-    }
     @Test fun newerWarningAndLampFieldsMatchRecoveredByteOffsets() {
-        val session = VehicleSession(NEW)
+        val session = VehicleSession()
         val warning = IntArray(61); warning[2] = 4; warning[52] = 1
         session.receive(newerIncoming(13, *warning))
         assertEquals(4, session.vehicle.doors); assertEquals(1, session.vehicle.service)
@@ -135,19 +69,36 @@ class VehicleSessionTest {
         assertEquals(30.5, session.vehicle.climate?.outside)
         assertFalse(session.vehicle.climate!!.hasStatus) // outside alone cannot enable HVAC writes
     }
-    @Test fun newerClimateAndTyresExpireWithoutUnitOrFitmentAssumptions() {
+    @Test fun doorsAndTyreWarningsAreNamedAsTheOriginalDrawsThem() {
+        val session = VehicleSession()
+        val p = IntArray(61); p[2] = 1 + 32; p[5] = 4; p[8] = 8 + 128; p[11] = 16
+        session.receive(newerIncoming(13, *p))
+        assertEquals(listOf(Opening.TAILGATE, Opening.REAR_RIGHT), Opening.of(session.vehicle.doors!!))
+        assertEquals(TyreAlerts(high = 4, low = 8, hot = 16), session.vehicle.tyreAlerts) // other bits are not tyres
+        assertEquals(listOf(Wheel.REAR_RIGHT, Wheel.REAR_LEFT, Wheel.SPARE), Wheel.entries.filter(session.vehicle.tyreAlerts!!::concerns))
+        session.receive(newerIncoming(7, 2)); assertEquals(Ignition.ACCESSORY, session.vehicle.ignition)
+        session.receive(newerIncoming(7, 1)); assertEquals(Ignition.ON, session.vehicle.ignition)
+    }
+    @Test fun onlyTheRightAnswerToTheHelloStartsASession() {
+        val session = VehicleSession()
+        session.receive(newerIncoming(2, 1)); assertFalse(session.ready)
+        session.receive(newerIncoming(2, 0)); assertTrue(session.ready && session.welcomed)
+        assertTrue(session.receive(newerIncoming(2, 2)).ended)
+    }
+    @Test fun tyresDecodeWithoutUnitOrFitmentAssumptions() {
         var now = 0L
-        val session = VehicleSession(NEW) { now }
+        val session = VehicleSession() { now }
         val tyres = IntArray(50)
         listOf(1, 6, 11, 16, 21, 26, 31, 36).forEach { offset -> tyres[offset + 1] = 32; tyres[offset + 2] = 46; tyres[offset + 3] = 5 }
         session.receive(newerIncoming(15, *tyres))
-        assertEquals("32.5", session.vehicle.newTyres?.first()?.pressure)
-        assertEquals(4, session.vehicle.newTyres?.size) // spare mapping is not recovered
+        assertEquals("32.5", session.vehicle.tyres?.first()?.pressure)
+        assertEquals(listOf("Front left", "Front right", "Rear left", "Rear right", "Spare"), session.vehicle.tyres?.map { it.position })
+        assertNull(session.vehicle.tyres?.last()?.pressure)
         assertNull(session.celsius)
-        now = 21000; assertNull(session.expire().newTyres)
+        now = 21000; assertNull(session.current().tyres)
     }
     @Test fun currentEcoSenseRecordUsesOriginalOffsetsAndDiscardsPrivateSegments() {
-        val session = VehicleSession(NEW)
+        val session = VehicleSession()
         val p = IntArray(171); p[12] = 81; p[17] = 145; p[9] = 1; p[10] = 244
         p[14] = 1; p[15] = 20; p[25] = 2; p[27] = 3; p[22] = 0; p[23] = 45
         session.receive(newerIncoming(50, *p))
@@ -156,5 +107,69 @@ class VehicleSessionTest {
         assertEquals(50.0, session.vehicle.ecoSense?.distanceKm)
         assertEquals("1:20", session.vehicle.ecoSense?.duration)
         assertEquals(45, session.vehicle.ecoSense?.averageSpeed)
+    }
+    private val range412 = newerIncoming(10, 0, 14, 46, 5, 0, 1, 156)
+    @Test fun everyPollIsAnsweredWithConfigurationThenADelayedReply() {
+        val session = VehicleSession()
+        val poll = newerIncoming(1, 0)
+        assertEquals(0, session.receive(poll.copyOfRange(0, 3)).accepted)
+        assertFalse(session.ready)
+        repeat(2) { round ->
+            val writes = session.receive(if (round == 0) poll.copyOfRange(3, poll.size) else poll).writes
+            assertTrue(session.ready)
+            assertEquals(listOf(0L, 1000L), writes.map { it.delayMillis })
+            assertContentEquals(VehicleCommands.configuration(), writes[0].bytes)
+            assertContentEquals(VehicleCommands.pollReply(), writes[1].bytes)
+        }
+        session.receive(newerIncoming(1, 1)); assertTrue(session.busy)
+        session.receive(poll); assertFalse(session.busy)
+    }
+    @Test fun oneBadByteDoesNotEndTheSession() {
+        val session = VehicleSession()
+        session.receive(newerIncoming(1, 0))
+        val damaged = session.receive(byteArrayOf(0) + range412)
+        assertFalse(damaged.fatal); assertEquals(1, damaged.rejected); assertEquals(1, damaged.accepted)
+        assertEquals(412, session.vehicle.range); assertTrue(session.ready)
+    }
+    @Test fun damagedReadingIsDroppedAndTheNextOneIsStillRead() {
+        val session = VehicleSession()
+        val corrupt = range412.copyOf().also { it[18] = 0x5f }
+        session.receive(corrupt); assertNull(session.vehicle.range)
+        session.receive(range412); assertEquals(412, session.vehicle.range)
+    }
+    @Test fun aFrameThatNeverFinishesIsAbandonedAfterAPause() {
+        var now = 0L
+        val session = VehicleSession(now = { now })
+        // Claims a 255-byte payload that never comes, which would otherwise swallow later frames.
+        session.receive(byteArrayOf(0x50, 0x5a, 0x50, 0x50, 0x5f, 0x5f))
+        now = 2000
+        assertEquals(1, session.receive(range412).accepted)
+        assertEquals(412, session.vehicle.range)
+    }
+    @Test fun headUnitRefusalEndsTheSession() {
+        assertTrue(VehicleSession().receive(newerIncoming(4, 4)).fatal)
+    }
+    @Test fun readingsStayWhileTheLinkIsAliveAndClearTogetherAfterSilence() {
+        var now = 0L
+        val session = VehicleSession(now = { now })
+        session.receive(range412)
+        repeat(6) { now += 15000; session.receive(newerIncoming(1, 0)); assertEquals(412, session.current().range) }
+        now += 20000; assertEquals(412, session.current().range)
+        now += 1; assertEquals(LiveVehicle(), session.current())
+    }
+    @Test fun noiseDoesNotKeepOldReadingsAlive() {
+        var now = 0L
+        val session = VehicleSession(now = { now })
+        session.receive(range412)
+        now = 21000; session.receive(ByteArray(40) { 7 })
+        assertNull(session.current().range)
+    }
+    @Test fun retriesSlowDownAndOnlyContinueWhileTheCarIsNearby() {
+        val timings = SessionTimings(); val policy = RetryPolicy(timings)
+        assertEquals(timings.retries, List(timings.retries.size) { policy.next(0, nearby = false)!! })
+        assertNull(policy.next(0, nearby = false))
+        assertEquals(60_000, policy.next(5000, nearby = true)); assertEquals(60_000, policy.next(0, nearby = true))
+        assertEquals(2000, policy.next(timings.stable, nearby = false))
+        assertEquals(4000, policy.next(0, nearby = false))
     }
 }

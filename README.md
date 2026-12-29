@@ -3,33 +3,31 @@
 [![Android checks](https://github.com/Marshmellow31/OpenSense/actions/workflows/android.yml/badge.svg)](https://github.com/Marshmellow31/OpenSense/actions/workflows/android.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-An independent, native Android research preview for Mahindra XUV500 owners. A dark-first Material 3 garage view puts an illustrative XUV500 cutout on a platform, with dedicated Vehicle, Climate, Media and Insights screens. Vehicle profiles and optional simulation live in Settings.
+An independent, native Android research preview for Mahindra XUV500 owners. One 3D car stays on screen and shows what is happening: open doors, low tyres, airflow, lights. Phones and tablets, upright and sideways.
 
 OpenSense is unofficial and is not affiliated with Mahindra or the original BlueSense developers.
 
-**Status: 0.3.0-dev · research preview.** The aim is a free, maintainable replacement
+**Status: 0.6.0 · preview.** The aim is a free, maintainable replacement
 for compatible XUV500 BlueSense installations. The current APK is a functional
-experimental compatibility build with separate Legacy and New BlueSense RFCOMM
-sessions, APK-derived status decoding and supported media/climate commands.
-**No physical head unit has been tested. Full original-app feature parity is not
-complete.** The primary owner test target is a **2018 XUV500 W7**.
+experimental compatibility build for the newer BlueSense protocol, with
+APK-derived status decoding and supported media/climate commands.
+**It connects to a real 2018 XUV500 W7 since 29 December 2026 and shows its readings.** Other
+cars are unconfirmed; see [which XUV500 has what](docs/compatibility.md).
+
+**Download:** [XUV 0.6.0 preview for Android 8 and newer](https://github.com/Marshmellow31/OpenSense/releases/tag/v0.6.0-dev).
 
 ## Screenshots
 
-Captured from the actual Android app on an emulator on **27 October 2026**,
-at **1080 × 2400**, 420 dpi and normal (1.0×) text size. Populated vehicle,
-climate and media screens use the app's simulation mode. **No vehicle was
-connected; these images do not establish real head-unit compatibility.**
+Drawn by the app's own screen test on **29 December 2026** in demo mode, with a picture of the
+app's 3D car. No vehicle was connected for these pictures.
 
-| Vehicle · demo | Climate · demo | Media · demo | Insights · demo |
-| --- | --- | --- | --- |
-| ![Vehicle dashboard with explicitly simulated range and fuel](docs/screenshots/2026-10-27/vehicle-demo-dark.webp) | ![Simulated cabin temperature and fan controls](docs/screenshots/2026-10-27/climate-dark.webp) | ![Media screen with simulated playback paused](docs/screenshots/2026-10-27/media-dark.webp) | ![Insights screen in emulator simulation mode](docs/screenshots/2026-10-27/insights-dark.webp) |
-
-[All eight WebP captures, settings and reproduction details](docs/screenshots/2026-10-27/README.md).
+| Car | Health | Climate | Media | Garage |
+| --- | --- | --- | --- | --- |
+| ![Range, a low tyre marked on the car, doors and temperature](docs/screenshots/2026-12-29/car.webp) | ![A see-through car with its engine, battery, fuel tank and brakes glowing](docs/screenshots/2026-12-29/health.webp) | ![Temperature dial, fan, air direction and airflow in the see-through cabin](docs/screenshots/2026-12-29/climate.webp) | ![Sources, station, playback and volume](docs/screenshots/2026-12-29/media.webp) | ![Fuel economy, reminders, parked place, papers and owner](docs/screenshots/2026-12-29/garage.webp) |
 
 ## Progress at a glance
 
-Last evidence update: **24 October 2026**. See [PROGRESS.md](PROGRESS.md) for the
+Last evidence update: **29 December 2026**. See [PROGRESS.md](PROGRESS.md) for the
 full handoff, remaining issues and validation boundaries.
 
 | Workstream | Progress | Evidence / remaining work |
@@ -37,40 +35,38 @@ full handoff, remaining issues and validation boundaries.
 | Identify both original app families | Complete for two selected artifacts | Package/version, hashes, manifests and signing checks recorded |
 | Static whole-package analysis | Inventory and export complete; semantics partial | REA/JADX inspection plus Java/resources and Smali exports; decompiler limitations documented |
 | Bluetooth and framing investigation | Established from static APK paths | Classic SPP in both apps, with different packet formats; vehicle captures still needed |
-| Independent protocol decoders | Implemented and locally tested | Separate legacy/new decoders used by explicit vehicle sessions |
-| Vehicle-family / variant selection | Implemented in Settings | Legacy and New BlueSense profiles; selection is not compatibility detection |
-| Simulated vehicle and app screens | Implemented | Settings-only simulation entry, interactive local climate/media previews, feature states, diagnostics and settings |
+| Independent protocol decoder | Implemented and locally tested | Newer BlueSense only; Legacy support was removed in 0.4.0 |
+| Vehicle variant selection | Implemented in Settings | A label for the car; it does not change how the app connects |
+| Demo car and app screens | Implemented | A demo that answers like the car, on phones and tablets, upright and sideways |
 | Bluetooth discovery / service inspection | Implemented; physical radio validation pending | Permission-aware Classic discovery and standard SDP |
 | Private ownership tools | Implemented | Fuel diary, reminders, records, documents/manual, parking, GPS trips and assistance; [scope](docs/phone-feature-parity.md) |
-| Local validation | Passing | 53 JVM and three Python tests; 20 normal-phone tests; 13 compact-phone tests at 1.3× text; separate injected/background GPS check |
+| Local validation | Passing | 137 JVM tests, including one that presses every button in four window sizes and one that fails if a screen needs scrolling; release build timed on a phone |
 | Public CI / development APK | Check latest run | [Android checks](https://github.com/Marshmellow31/OpenSense/actions/workflows/android.yml) builds/tests/lints and provides `OpenSense-debug`; old artifact is historical |
-| Real head-unit compatibility | Pending | Exact head-unit/firmware identification and consented parked captures |
-| Vehicle controls | Experimental implementation | Legacy media; newer media and HVAC; effects need parked hardware confirmation |
-| UI polish | Native review corrections resolved | Portrait, dark-first Material 3; normal/large-text captures; all three material fixes scored resolved |
+| Real head-unit compatibility | One car | Readings arrive from a 2018 W7; firmware and other cars still to be recorded |
+| Vehicle controls | Experimental implementation | Media and HVAC; effects need parked hardware confirmation |
+| Design | New in 0.5.0 | New design in 0.5.0 with a live 3D car; screens drawn automatically in four window sizes, dark and light |
 
 The table distinguishes static evidence, local test results and pending hardware
 proof. Neither original app was installed or executed during this investigation.
 
 ## What works today
 
-The phone expansion adds a portrait **Your garage** area: fuel
-diary/efficiency, dated reminder notifications, private owner/vehicle records,
-document/manual links, parked-car location/maps, foreground GPS trip history,
-warning preferences, assistance dial/share handoffs and non-identity export.
-New radio presets and APK-derived current EcoSense data are also implemented.
-[Feature-by-feature scope and remaining proof](docs/phone-feature-parity.md).
-The user chose private local storage and Android sharing, excluding cloud and Wear OS.
+- **Car:** range, economy, doors, lamps, wipers, tyres, warnings and a large drive view.
+- **Cabin:** climate (AC, econ, auto, recirculate, rear, fan, air direction, temperature) and
+  media (sources, play, tracks, hold to run through a track, volume, bands, six stations).
+- **Trips:** recorded GPS trips, EcoSense scores per driver.
+- **Garage:** fuel log, reminders by date or distance, papers, owner details, find my car,
+  petrol nearby, favourite places, backup and restore.
+- **SOS:** a held button texts up to five people, or one, with your place, and again if you move.
+  Ambulance 108 and emergency 112 open in the dialer. It does not start by itself after a crash.
+- Notifications with your own limits, a widget, tiles and shortcuts.
+- A demo mode that answers like the car, always labelled.
+- Dark, light, or following the phone. Every screen fits without scrolling.
 
-- Vehicle selection for the two historical BlueSense app families under Settings, followed by a variant choice. These are research profiles; selecting one does not establish compatibility or block access to the dashboard.
-- Simulated fuel, range, climate, and door status with explicit simulation labels.
-- User-initiated Classic Bluetooth discovery and standard SDP service inspection, subject to Android permissions.
-- Explicit paired-head-unit RFCOMM sessions for each family, checked live messages,
-  expiring readings and APK-derived media/newer-HVAC commands. Hardware acceptance
-  is still unverified; [current scope and first test](docs/live-integration.md).
-- A feature catalogue that keeps unverified capabilities unavailable, theme preferences, and bounded in-memory diagnostic events.
-- Dark by default, with a persisted light-theme option, native Material icons and four portrait-phone tabs. A real-photo cutout has the background, registration text and aftermarket roof carrier removed; [asset provenance](docs/assets/README.md) records its CC0 source and image-edit prompts.
+Every control of the newer original app has a counterpart here, except photos of the owner and
+car, account sync and posting to social networks. [The list](docs/phone-feature-parity.md).
 
-**Vehicle communication remains unverified on hardware.** Settings → Bluetooth connection now lets you select a paired head unit and explicitly open the selected family's SPP socket. Startup/status messages are automatic within that session; supported media/HVAC commands are user-triggered. Stale values clear after 20 seconds; disconnect/background/profile changes clear the session. The `SIM1` demo remains isolated. See [what matches the originals and what remains](docs/live-integration.md).
+**Confirmed on one car only.** The app connects when the phone joins a head unit named MAHINDRA or XUV500, or when you pick one in Settings → Connection. Startup/status messages are automatic; supported media/HVAC commands are user-triggered. A foreground service keeps the connection running with the screen off. Readings clear when the session ends or nothing valid arrives for 20 seconds. See [what matches the originals and what remains](docs/live-integration.md).
 
 The two research targets are the original `com.visteon` app, version `0.46`, and `com.contus.mahindra.xuv500`, version `3.5`. Use the research documentation for evidence and provenance; package names alone do not authenticate a publisher. Neither original app needs to be installed to build or run OpenSense.
 
@@ -128,60 +124,52 @@ captures. The specifications include class/method anchors and REA Evidence IDs:
 
 OpenSense is a new native Android application, package `org.opensense.app`. It is
 not a patched or repackaged BlueSense APK. It uses Kotlin, Jetpack Compose,
-Material 3, a view model, coroutines and Flow, with three Gradle modules:
+Material 3, a view model, coroutines and Flow, with four Gradle modules:
 
 | Module | Responsibility |
 | --- | --- |
 | `app` | Screens, navigation, permissions, view model and theme/profile preferences |
-| `core` | Separate simulation/live models, framing, command encoders, session state and diagnostics |
-| `bluetooth` | Android Classic discovery/SDP, selected-family RFCOMM connection and bounded session lifetime |
+| `core` | Live model, demo car, framing, command encoders, the connection engine and diagnostics |
+| `bluetooth` | Android Classic discovery/SDP, RFCOMM sockets and finding the connected car |
+| `car3d` | The 3D car, drawn with OpenGL ES 3.0 |
 
 ```mermaid
-flowchart TD
-    A[Launch app] --> B[Vehicle dashboard]
-    B --> S[Settings]
-    S --> P[Choose vehicle profile]
-    S --> C[Enable simulation]
-    C --> D[Generated samples through mock transport]
-    D --> E[Simulation decoder and repository]
-    E --> F[Explicitly labelled simulated readings]
-    B --> G[Open Connect and grant permission]
-    G --> H[Classic discovery and optional SDP]
-    H --> I[Observed devices and service UUIDs]
-    G --> L[Select paired head unit and connect explicitly]
-    L --> M[Selected-family RFCOMM and startup exchange]
-    M --> N[Checked live messages and expiring readings]
-    N --> O[Vehicle status and supported controls]
-    J[Offline protocol tests] --> K[Legacy and New BlueSense decoders]
+flowchart LR
+    H[Head unit] <--> B[bluetooth: sockets, finding the car]
+    B <--> E[core: VehicleEngine]
+    E --> L[Live readings]
+    D[Demo car] --> L
+    L --> S[Screens and 3D car]
+    L --> N[Notifications and widget]
+    S --> A[CarActions]
+    A --> E
+    A --> D
 ```
 
-**Simulation:** enabling Simulation in Settings starts a cancellable sample
-stream. The repository decodes the test-only `SIM1` format and publishes state to
-the UI. These values are generated locally; they do not come from a car. Stopping
-simulation, changing profiles or leaving the app clears the session/readings.
-Climate set-point/fan/airflow and media source/track/playback/volume changes are
-local preview state. The media screen does not play sound or control a head unit.
+**Demo:** switched on in Settings. A pretend car answers every control, so all screens can be
+tried at home. Its values are sample values and are labelled as a demo everywhere.
 
 **Bluetooth:** discovery/SDP and paired-head-unit selection are separate actions.
 Paired names are visible locally for deliberate selection, while discovery labels
-and diagnostic logs remain redacted. Connecting stops simulation, opens secure
-SPP for Legacy or insecure SPP for New BlueSense, sends startup/status requests,
+and diagnostic logs remain redacted. Connecting ends the demo, opens
+insecure SPP (then secure SPP if that fails), says hello, answers the startup exchange,
 and interprets checksum-valid messages. Socket connection alone is not a successful
 application handshake. No BLE GATT or safety-critical ECU path is implemented.
 
 **Capabilities:** selecting a trim records research context. Unsupported vehicle
-features remain unavailable; demo support is labelled simulated. TPMS, EcoSense
+features remain unavailable; demo values are labelled as a demo. TPMS, EcoSense
 and parked-location support are not inferred from the car name or original UI.
 
 **Parsing:** the recovered framing decoders are libraries exercised by synthetic
 tests and used by the separate live session. Readings remain APK-derived until
-checked against hardware. The newer format requires a known frame boundary; its
-stream parser stops on alignment loss rather than guessing synchronization.
+checked against hardware. After damaged data the stream parser slides forward until
+a frame with a valid checksum and a known shape appears.
 
 **Storage and diagnostics:** theme, selected vehicle profile and user-created
 garage records persist privately. Diagnostic events contain predefined codes and
-timestamps, are capped at 100 entries, and stay in memory. They have no file export
-and disappear when the app process ends unless you allow optional code-only
+timestamps, are capped at 100 entries, and stay in memory. The last 40 connection
+attempts are kept in private storage as reasons, counts and message kinds, never
+contents. Nothing leaves the phone unless you allow optional code-only
 connection reports (asked once on first launch, off until you tap Allow). There is
 no account or analytics. For testing and returning useful feedback, follow the
 [first tester handoff](docs/tester-handoff.md).
@@ -197,7 +185,7 @@ compatibility is still unverified.
 Build locally using the instructions below, or open
 [Android checks in GitHub Actions](https://github.com/Marshmellow31/OpenSense/actions/workflows/android.yml).
 Select a successful run and download the **OpenSense-debug** artifact from its
-Artifacts section. Unzip it to obtain `app-debug.apk`. Artifacts are generated
+Artifacts section. Unzip it to obtain `XUV 500-debug.apk`. Artifacts are generated
 only when that run's checks pass and are retained for 14 days. GitHub may require
 sign-in to download them.
 
@@ -225,7 +213,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 .\gradlew.bat :core:test :app:lintDebug :bluetooth:lintDebug :app:assembleDebug
 ```
 
-If SDK licenses are requested, review and accept them using `sdkmanager.bat --licenses`. `ANDROID_HOME` can locate the SDK without checking in machine-specific `local.properties`. The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`; it is a local development artifact, not a production release.
+If SDK licenses are requested, review and accept them using `sdkmanager.bat --licenses`. `ANDROID_HOME` can locate the SDK without checking in machine-specific `local.properties`. The debug APK is produced at `app/build/outputs/apk/debug/XUV 500-debug.apk`; it is a local development artifact, not a production release.
 
 Android Studio must support AGP 9.3.0 for IDE sync. Use the command-line build if
 your IDE version does not support the project's pinned plugin version.
@@ -234,14 +222,12 @@ On macOS/Linux, set `JAVA_HOME` and `ANDROID_HOME` to local installation paths a
 
 ## Explore the app
 
-1. Install your local debug build on a test phone and launch OpenSense. The Vehicle screen opens directly; a fresh installation defaults to dark mode.
-2. Open the top-right **Settings** button to choose the app generation and variant (or “Other / unsure”). Year alone cannot identify a replacement head unit. A profile is optional for exploring the UI.
-3. In **Settings**, enable **Simulation** to explore generated readings and interactive climate/media previews. Disable it there to clear the demo session. No simulation-start button is placed on the main dashboard.
-4. For discovery, open the top-bar Bluetooth button or Settings → Bluetooth connection. Grant Nearby devices permission on Android 12+, or Location permission on Android 8–11. Earlier Android versions may also require system Location to be enabled. Pairing and identification take place in Android settings.
-5. For an experimental parked test, choose the correct generation in Settings, pair normally, then use Bluetooth connection → Refresh paired head units → Connect. Verify incoming messages and readings before trying supported controls. The first test sequence is in docs/live-integration.md.
-6. Use Vehicle, Climate, Media and Insights for the main app. Diagnostics is inside Connection; appearance and profile selection stay in Settings. Leaving the app stops discovery, simulation and vehicle sessions; reconnecting requires a user action.
+1. Install the APK. Turn USB debugging off afterwards: with it on, Android Auto can refuse to start (error 8).
+2. At home, choose **Look around first**, or switch on **Demo mode** in Settings.
+3. In the parked car, pair the phone as usual and open XUV. It connects by itself; otherwise press **Connect**.
+4. Check that readings match the car before relying on any control. If nothing arrives, use Settings → Connection → **Send a problem report**.
 
-Discovery results use generic device labels. A listed device or returned UUID does not prove BlueSense support. Do not interpret simulated values as vehicle measurements.
+Discovery results use generic device labels. A listed device or returned UUID does not prove BlueSense support. Do not read demo values as measurements of your car.
 
 ## Validation and next milestones
 
@@ -274,7 +260,9 @@ authentication bypass and safety-critical ECU access are outside this project sc
 
 ## Privacy and research materials
 
-The app has no account or analytics. Its only network use is optional, code-only connection reports, sent only if you tap Allow on the first-launch prompt (event codes, app/Android version, phone model, vehicle generation and a random resettable ID; never packets, Bluetooth names/addresses, VINs or location). See `workers/log-collector`.
+What the app does with your data: [PRIVACY.md](PRIVACY.md). How a release is made: [docs/releasing.md](docs/releasing.md).
+
+The app has no account or analytics. Its only network use is optional, code-only connection reports, sent only if you tap Allow on the first-launch prompt (event codes, app/Android version, phone model and a random resettable ID; never packets, Bluetooth names/addresses, VINs or location). See `workers/log-collector`.
 Theme/profile and user-created garage records persist privately. Explicit parking
 location and user-started GPS trips also persist until removed; document links use
 user-granted provider access. Diagnostics contain enum codes/timestamps and exclude

@@ -3,13 +3,13 @@ description: Share a sanitized observation without implying verified vehicle sup
 body:
   - type: markdown
     attributes:
-      value: 'Discovery and SDP are observations only. OpenSense currently has no vehicle data connection. Share owner-authorized stationary observations; omit VINs, plates, names, MAC addresses, raw captures, original APKs, and decompiled material.'
+      value: 'Discovery and SDP are observations only. Share owner-authorized stationary observations; omit VINs, plates, names, MAC addresses, raw captures, original APKs, and decompiled material.'
   - type: dropdown
     id: family
     attributes:
       label: Original app family
       options:
-        - Legacy BlueSense (com.visteon)
+        - Older BlueSense (com.visteon), no longer supported by OpenSense
         - New BlueSense (com.contus.mahindra.xuv500)
         - Unknown
     validations:

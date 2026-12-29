@@ -1,6 +1,6 @@
 # Security reporting
 
-OpenSense is an experimental compatibility build. It implements simulation, Classic discovery/SDP and explicit selected-family RFCOMM sessions with startup/status and supported media/HVAC commands. Vehicle effects have not been tested on hardware. Permissions, bounded parsing, lifecycle cancellation, write allowlists and expiry are security-relevant; see docs/live-integration.md.
+OpenSense is an experimental compatibility build. It implements simulation, Classic discovery/SDP and automatic or user-started RFCOMM sessions with startup/status and supported media/HVAC commands. Vehicle effects have not been tested on hardware. Permissions, bounded parsing, lifecycle cancellation, write allowlists and expiry are security-relevant; see docs/live-integration.md.
 
 The phone feature expansion stores user-created records and requested GPS history
 privately with AtomicFile. Document links use explicit provider grants. Trip GPS

@@ -4,4 +4,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "OpenSense"
-include(":app", ":core", ":bluetooth")
+include(":app", ":core", ":bluetooth", ":car3d")

@@ -1,5 +1,100 @@
 # OpenSense progress
 
+## 29 December 2026 — 0.6.0 Car health
+
+Built on the test screen that nothing opens in the original app: engine speed and temperature,
+battery voltage, fuel, gear, oil, brakes, airbag, filters and belts.
+
+- XUV asks once, while parked. If the car stays silent the feature leaves the Car screen and
+  the connection carries on; it can be tried again from Settings → Connection.
+- The car sends bare numbers. The owner compares them with the dashboard once; what does not
+  match, or is not known, is shown as unknown and never raises an alert.
+- "Stop now" alerts with sound (hot engine, oil, brake fluid, not charging) and switches for the
+  rest. The 3D car turns clear and shows the part; it glows amber or red when something is wrong.
+- Drive view: engine speed, gear and the car's own gear suggestion.
+
+**Verified:** 177 JVM tests, 2,540 lines of button results in four window sizes, lint without errors;
+the main Health screens opened on a phone in demo mode with the release build.
+
+**Not verified:** whether any real car answers this question, what its numbers mean, and so every
+health alert outside the demo; frame times of the new screens.
+
+## 29 December 2026 — 0.5.1 smooth, one screen at a time
+
+**The car answers.** With 0.5.0 the owner's 2018 W7 sent range, economy, doors, climate, media and
+EcoSense readings, so the hello message was the missing piece. It sends no tyre pressures: a W7
+was never fitted with sensors, and the app now says so.
+
+- 3D car: on the test phone from about 8 to about 65 pictures a second, typically 6 to 10 ms each,
+  without reported freezes. New shaders, a finer mesh, and sharpness that adapts to the phone.
+- Every screen fits without scrolling; endless lists turn in pages. `FitTest` guards five sizes.
+- Rear AC has its own airflow, at the third row only, and the original's reminder about the blower.
+- New climate and media icons, a clear Climate / Media switch, and a media bar on Car and Climate.
+- Release build: 2.5 MB instead of 14.7 MB. `release.yml` publishes signed builds from a tag.
+
+**Verified:** 137 JVM tests; every button pressed in four window sizes; the release build used and
+timed on a phone, upright and sideways, in demo mode.
+
+**Not verified:** this build in the car; each control one by one; real SMS delivery.
+
+## 29 December 2026 — 0.5.0 the new design, and every control of the original
+
+The whole app was rebuilt around a live 3D car (new module `car3d`), for phones and tablets,
+upright and sideways. New: SOS texts to up to five people or one, notifications with own limits,
+favourite places, petrol nearby, backup, widget, tiles, a demo car.
+
+The original app was read once more, screen by screen. Added from it: AUX and CD, holding to run
+through a track, station refresh, song and station names on request, units on the car's displays,
+EcoSense reset, drivers and ranking, an over-speed warning, outside temperature. The full list,
+with what was left out and why: `docs/phone-feature-parity.md`.
+
+Faults found and fixed by pressing every button automatically: SOS could text everyone when only
+one person was chosen; long pages did not scroll on a phone held sideways; stations could not be
+reached on a sideways tablet; the calendar hid a week on a phone held sideways.
+
+**Verified:** 126 JVM tests (82 core, 6 for the 3D car, 38 app) and three Python tests. Among
+them, 2,027 presses of every button in four window sizes, with the demo and without a car; each
+control's bytes compared with the original's on a simulated head unit; SOS recipients, countdown
+and practice. Lint without errors. Instrumentation tests compile but were not run.
+
+**Not verified:** the real car, a real phone, real SMS delivery, real GPS. Screens were drawn
+and pressed with Robolectric on a computer, with pictures in place of the moving 3D car.
+
+## 29 December 2026 — 0.4.1-dev the missing hello
+
+In the car the app connected but received nothing. The original app was read again in
+full: the phone has to open the session with a hello message, which the head unit
+accepts before anything else happens. OpenSense never sent it. It now does, repeats it
+until answered, names the open screen and says goodbye. The channel-1 backup was removed
+because it can reach another service of the car and connect in silence. Doors, tyre
+warnings, the spare wheel, ignition, lamps, wipers and air directions are now named.
+Details: `docs/protocol-new.md`.
+
+**Verified:** 73 JVM tests, including a simulated head unit that stays silent until it
+hears the hello; debug app and instrumentation tests compile.
+
+**Not verified:** the real car, so the missing hello is the likely cause, not a proven
+one. The instrumentation tests were not run (no phone connected).
+
+## 29 December 2026 — 0.4.0-dev connection rebuild (branch `fix/bluesense-connection`)
+
+Legacy BlueSense support was removed; only the newer protocol remains. Seven faults
+were fixed: a backup way into the head unit, recovery from damaged data, automatic
+retries, a connection that survives the screen turning off, readings that no longer
+blank after 20 seconds, a reachable tyre view, and names instead of raw numbers.
+Codes whose meaning is still unknown can be named by the user.
+
+The connection logic moved to `core` as `VehicleEngine`, with no Android dependency.
+
+**Verified:** 66 JVM tests (17 of them whole connections against a simulated head unit,
+repeated in full runs); app and Bluetooth lint without errors; 15 instrumentation
+tests on a physical Android 17 phone (live UI, smoke, diagnostics, backup socket).
+That phone's Bluetooth record of the car lists the SPP service the app connects to.
+
+**Not verified:** any connection to a real head unit, command effects, and the garage,
+trip and reminder instrumentation tests, which were not rerun. The deployed log
+collector ignores the three new event codes until it is redeployed from this branch.
+
 ## 24 October 2026 — first GitHub prerelease verification
 
 **Verified locally:** development APK build, app/Bluetooth lint (zero errors;

@@ -1,11 +1,13 @@
 package org.opensense.core.model
 
-/** A user-selected research profile, never evidence of physical compatibility. */
-enum class InfotainmentFamily(val title: String, val originalApp: String, val variants: List<String>) {
-    LEGACY("XUV500 · Legacy BlueSense", "Original MAHINDRA BLUE SENSE APP", listOf("W8", "Other / unsure")),
-    NEW("XUV500 · New BlueSense", "NEW BLUE SENSE – XUV500", listOf("W6", "W8", "W10", "W7", "W9", "W11", "Other / unsure")),
-}
-data class VehicleProfile(val family: InfotainmentFamily, val variant: String) {
-    init { require(variant in family.variants) }
-    val label: String get() = "XUV500 $variant · ${if (family == InfotainmentFamily.LEGACY) "Legacy" else "New BlueSense"}"
+/** The user's XUV500. Every connection uses the newer BlueSense protocol; the variant only explains what a car can never send. */
+data class VehicleProfile(val variant: String) {
+    init { require(variant in VARIANTS) }
+    val label: String get() = "XUV500 $variant"
+    /** Whether Mahindra fitted tyre sensors (Tyre-Tronics); null where no source says so for certain. From the 2018 brochure and the 2015 launch lists, see docs/compatibility.md. */
+    val tyreSensors: Boolean? get() = when (variant) { "W5", "W7" -> false; "W9", "W11", "W11 (O)", "G AT" -> true; else -> null }
+    companion object {
+        /** Built 2015 to early 2018, then from April 2018 on. */
+        val VARIANTS = listOf("W4", "W6", "W8", "W10", "W3", "W5", "W7", "W9", "W11", "W11 (O)", "G AT", "Other / unsure")
+    }
 }

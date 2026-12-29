@@ -1,5 +1,7 @@
 # Legacy XUV500 protocol profile
 
+> Research only. OpenSense 0.4.0 removed its Legacy BlueSense decoder and commands.
+
 Status: **verified static artifact evidence; needs-confirmation on hardware**.
 This profile describes `com.visteon` version `0.46`, version code `1`, from APK
 SHA-256 `ebdac117ac7e532079057bcda4a2de9bf4d9f0d1b6bfafbdd34fe3edc70d5231`.

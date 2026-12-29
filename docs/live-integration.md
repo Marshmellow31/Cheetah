@@ -1,5 +1,12 @@
 # Experimental vehicle integration
 
+> **Changed in 0.4.0 (29 December 2026).** Legacy BlueSense support was removed; the
+> Legacy column and notes below are kept as research only. Sessions now start
+> automatically, survive the screen turning off, retry, resynchronise after damaged data
+> and open with the original's hello (0.4.1). Readings clear together when the link has
+> been silent for 20 seconds, not one by one. See [architecture](architecture.md) for
+> current behavior; where the two differ, architecture.md is right.
+
 Updated 16 October 2026. **Verified implementation/static evidence; hardware needs-confirmation.**
 Neither original APK has been installed or executed. No phone/head-unit radio
 session or vehicle control effect has been tested. Synthetic tests are not captures.
@@ -16,12 +23,12 @@ HFP-connected device; keep ordinary head-unit phone pairing connected for testin
 | Behavior | Legacy 0.46 | New 3.5 |
 | --- | --- | --- |
 | Transport | Secure RFCOMM, SPP UUID | Insecure RFCOMM, same SPP UUID |
-| Startup | `11/05/01`, success payload 1 after two seconds; bounded retries | Configuration request ID 46; inbound ID 1 gets reply after one second |
+| Startup | `11/05/01`, success payload 1 after two seconds; bounded retries | Hello ID 0 answered by ID 2; inbound ID 1 gets configuration ID 46 and a reply after one second |
 | Integrity | ED/EE framing, payload length, CRC-16/XMODEM | Incoming symbols 50–5F, length, additive checksum; outgoing raw nibbles |
 | Initialization | Startup ACK triggers vehicle/climate/song/volume/audio queries and timed alert requests | Poll response/configuration exchange; busy polling blocks user commands |
 | Media writes | Playback toggle, next/previous, volume 0–45, six source commands | Play/pause, next/previous, volume 0–30, six source commands |
 | Climate writes | Not recovered; unavailable | AC/Econ/auto/recirculation/rear, fan, vent mode and temperature |
-| Live fields | DTE, speed, climate, doors/service/brake codes, lamp/wiper codes, media, raw five-wheel TPMS codes | DTE/economy/speed, media/source availability, climate, lamp/wiper/outside, door/service codes, four-wheel tyre decimal values |
+| Live fields | DTE, speed, climate, doors/service/brake codes, lamp/wiper codes, media, raw five-wheel TPMS codes | DTE/economy/speed, media/source availability, climate, lamp/wiper/outside, door/service codes, five-wheel tyre decimal values and warnings |
 
 All controls require an active protocol session and relevant reported status.
 Newer sources require reported availability. Temperature writes require an explicit

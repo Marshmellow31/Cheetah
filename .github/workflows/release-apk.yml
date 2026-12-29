@@ -1,11 +1,10 @@
 name: Attach APK to release
 
 # Builds the debug APK on GitHub's runners and attaches it to a release, so the
-# upload does not depend on the maintainer's network. Runs when a release is
-# published, or manually for an existing tag (Actions -> Attach APK -> Run workflow).
+# upload does not depend on the maintainer's network. Only by hand, for an existing tag
+# (Actions -> Attach APK -> Run workflow): each runner signs with its own test key, so
+# this APK cannot update, or be updated by, one from another build.
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:

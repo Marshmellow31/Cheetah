@@ -10,13 +10,14 @@ import android.os.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.opensense.app.MainActivity
+import org.opensense.app.Notices
 import org.opensense.app.R
 import org.opensense.app.storage.GarageStore
 import org.opensense.core.garage.*
 import java.util.UUID
 
 data class RecordingTrip(val active: Boolean = false, val startedAt: Long = 0, val distance: Double = 0.0, val maxKmh: Double = 0.0,
-    val points: List<TrackPoint> = emptyList(), val message: String = "Ready for your next journey")
+    val points: List<TrackPoint> = emptyList(), val message: String = "Ready for your next journey", val savedId: String? = null)
 
 /** User-started phone GPS recorder. Never claims to reproduce the head-unit EcoSense score. */
 class TripService : Service(), LocationListener {
@@ -32,6 +33,8 @@ class TripService : Service(), LocationListener {
     private var started = 0L
     private var lastSaved = 0L
     private var finished = false
+    private var lastShown = 0L
+    private lateinit var build: (String) -> Notification
     override fun onBind(intent: Intent?) = null
     @SuppressLint("MissingPermission")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -39,16 +42,17 @@ class TripService : Service(), LocationListener {
         if (started != 0L) return START_NOT_STICKY
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("trip-recording", "Trip recording", NotificationManager.IMPORTANCE_LOW))
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).putExtra("route", "Trips"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).setAction("open:record").putExtra("route", "record"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 1, Intent(this, TripService::class.java).setAction("STOP"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val notification = Notification.Builder(this, "trip-recording").setSmallIcon(R.drawable.ic_launcher_monochrome).setContentTitle("Recording your trip")
-            .setContentText("Phone GPS · tap to view or stop recording").setContentIntent(open).setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Stop trip", stop).build()).build()
+        build = { text -> Notification.Builder(this, "trip-recording").setSmallIcon(R.drawable.ic_launcher_monochrome).setContentTitle("Recording a trip")
+            .setContentText(text).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
+            .addAction(Notification.Action.Builder(null, "Stop and save", stop).build()).build() }
+        val notification = build("Looking for GPS")
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(7001, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) else startForeground(7001, notification)
             if (!permitted(this)) { state.value = RecordingTrip(message = "Allow location access before recording."); stopSelf(); return START_NOT_STICKY }
             started = System.currentTimeMillis()
-            state.value = RecordingTrip(true, startedAt = started, message = "Waiting for an accurate GPS fix…")
+            state.value = RecordingTrip(true, startedAt = started, message = "Looking for GPS…")
             val locations = getSystemService(LocationManager::class.java)
             val precise = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val providers = if (precise) listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER) else listOf(LocationManager.NETWORK_PROVIDER)
@@ -64,9 +68,14 @@ class TripService : Service(), LocationListener {
         if (age !in 0..30_000_000_000L) return
         val accepted = accumulator.add(TrackPoint(location.latitude, location.longitude, location.elapsedRealtimeNanos / 1_000_000, location.accuracy))
         state.value = RecordingTrip(true, started, accumulator.distanceMetres, accumulator.maxKmh, accumulator.points,
-            if (accepted) "Recording from phone GPS" else "Waiting for a more accurate GPS fix…")
+            if (accepted) "Recording from phone GPS" else "Waiting for a better GPS signal…")
+        if (accepted && SystemClock.elapsedRealtime() - lastShown > 10_000) {
+            lastShown = SystemClock.elapsedRealtime()
+            getSystemService(NotificationManager::class.java).notify(7001, build(summary()))
+        }
         if (accepted && SystemClock.elapsedRealtime() - lastSaved > 30000) { lastSaved = SystemClock.elapsedRealtime(); scope.launch { persist(true) } }
     }
+    private fun summary() = "%.1f km · %d min".format(accumulator.distanceMetres / 1000, (System.currentTimeMillis() - started) / 60_000)
     override fun onProviderDisabled(provider: String) { state.value = state.value.copy(message = "GPS paused · turn on system Location to continue") }
     override fun onProviderEnabled(provider: String) {}
     private suspend fun persist(interrupted: Boolean) {
@@ -86,7 +95,10 @@ class TripService : Service(), LocationListener {
         finished = true
         getSystemService(LocationManager::class.java).removeUpdates(this)
         scope.launch {
-            try { persist(false); state.value = RecordingTrip(message = if (accumulator.points.isEmpty()) "No GPS fixes received; no trip was saved." else "Trip saved on this phone") }
+            try {
+                persist(false)
+                if (accumulator.points.isNotEmpty() && GarageStore.get(this@TripService).snapshot().warnings.trips) Notices.tripDone(this@TripService, id, summary())
+                state.value = RecordingTrip(message = if (accumulator.points.isEmpty()) "No GPS signal arrived, so no trip was saved." else "Trip saved on this phone", savedId = id.takeIf { accumulator.points.isNotEmpty() }) }
             finally { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
         }
     }

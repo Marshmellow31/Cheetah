@@ -19,14 +19,14 @@ object DiagnosticReporter {
 
     val configured get() = ENDPOINT.isNotBlank()
 
-    fun payload(installId: String, family: String?, versionName: String, events: List<DiagnosticEvent>): String {
+    fun payload(installId: String, versionName: String, events: List<DiagnosticEvent>): String {
         val start = events.firstOrNull()?.timeMillis ?: 0L
         return JSONObject()
             .put("installId", installId)
             .put("app", versionName)
             .put("android", Build.VERSION.SDK_INT)
             .put("phone", "${Build.MANUFACTURER} ${Build.MODEL}")
-            .put("family", family ?: "unset")
+            .put("family", "NEW")
             .put("events", JSONArray(events.map { JSONObject().put("t", it.timeMillis - start).put("c", it.code.name) }))
             .toString()
     }

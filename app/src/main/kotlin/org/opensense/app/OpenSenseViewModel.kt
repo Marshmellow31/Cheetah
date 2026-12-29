@@ -1,84 +1,84 @@
 package org.opensense.app
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import org.opensense.app.storage.SettingsStore
-import org.opensense.bluetooth.BluetoothDiscovery
-import org.opensense.bluetooth.VehicleConnection
-import org.opensense.core.diagnostics.DiagnosticLog
-import org.opensense.core.repository.SimulationRepository
-import org.opensense.core.simulation.SimulatedTransport
-import org.opensense.core.model.VehicleProfile
-import org.opensense.app.storage.GarageStore
-import org.opensense.app.storage.DiagnosticReporter
-import org.opensense.bluetooth.VehicleLink
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import org.opensense.app.storage.GarageStore
+import org.opensense.app.storage.Look
+import org.opensense.app.vehicle.VehicleHub
+import org.opensense.bluetooth.BluetoothDiscovery
+import org.opensense.core.garage.GarageData
+import org.opensense.core.model.PressureUnit
+import org.opensense.core.model.VehicleProfile
+import org.opensense.core.protocol.HeadUnitPage
+import org.opensense.core.session.VehicleLink
 
-data class DemoControls(
-    val target: Int = 22, val fan: Int = 3, val ac: Boolean = true, val auto: Boolean = false,
-    val recirculate: Boolean = true, val rear: Boolean = false, val defrost: Boolean = false,
-    val airflow: String = "Face", val playing: Boolean = false, val volume: Float = 0.45f,
-    val source: String = "Bluetooth", val track: Int = 0,
-)
-
+/** What the screens read and change. The car itself lives in [VehicleHub], which outlives them. */
 class OpenSenseViewModel(application: Application) : AndroidViewModel(application) {
-    val log = DiagnosticLog()
+    val hub = VehicleHub.get(application)
+    val actions = hub.actions
+    val connection = hub.connection
+    val history = hub.history
+    val memory = hub.memory
+    val log = hub.log
     val bluetooth = BluetoothDiscovery(application, log)
-    val vehicleConnection = VehicleConnection(application, viewModelScope, log)
     val garage = GarageStore.get(application)
+    private val store = hub.store
+    /** A screen asked for by a notification, shortcut, tile or the widget. */
     val routeRequest = MutableStateFlow<String?>(null)
-    fun saveGarage(change: (org.opensense.core.garage.GarageData) -> org.opensense.core.garage.GarageData, saved: () -> Unit = {}) =
-        viewModelScope.launch { if (garage.update(change)) saved() }
-    val repository = SimulationRepository(SimulatedTransport(), viewModelScope, log)
-    private val store = SettingsStore(application)
-    private val mutableDark = MutableStateFlow(store.darkTheme)
-    val dark = mutableDark.asStateFlow()
-    private val mutableProfile = MutableStateFlow(store.profile)
-    val profile = mutableProfile.asStateFlow()
-    private val mutableControls = MutableStateFlow(DemoControls())
-    val controls = mutableControls.asStateFlow()
-    fun changeDemo(change: (DemoControls) -> DemoControls) {
-        if (repository.sample.value != null) mutableControls.value = change(mutableControls.value)
-    }
-    private val mutableShare = MutableStateFlow(store.shareDiagnostics)
-    val shareDiagnostics = mutableShare.asStateFlow()
-    private val mutableAsk = MutableStateFlow(DiagnosticReporter.configured && !store.consentAsked)
-    val askConsent = mutableAsk.asStateFlow()
-    fun answerConsent(allow: Boolean) { store.consentAsked = true; mutableAsk.value = false; setShareDiagnostics(allow) }
-    private var reported = 0L
-    fun setShareDiagnostics(value: Boolean) {
-        store.shareDiagnostics = value; mutableShare.value = value
-        if (!value) store.resetInstallId()
-    }
-    /** Opt-in, codes-only upload when a vehicle session ends. */
-    private fun reportSession() {
-        if (!store.shareDiagnostics || !DiagnosticReporter.configured) return
-        val fresh = log.events.value.filter { it.timeMillis > reported }
-        if (fresh.isEmpty()) return
-        reported = fresh.last().timeMillis
-        val version = runCatching { getApplication<Application>().packageManager.getPackageInfo(getApplication<Application>().packageName, 0).versionName }.getOrNull() ?: "?"
-        val body = DiagnosticReporter.payload(store.installId, store.profile?.family?.name, version, fresh)
-        viewModelScope.launch { DiagnosticReporter.send(body) }
-    }
+    /** A short message for the bottom of the screen. */
+    val said = MutableSharedFlow<String>(extraBufferCapacity = 4)
+
+    fun save(change: (GarageData) -> GarageData, saved: () -> Unit = {}) = viewModelScope.launch { if (garage.update(change)) saved() else said.tryEmit(garage.problem.value ?: "That could not be saved.") }
+
+    private var lookNow by mutableStateOf(store.look)
+    var look: Look get() = lookNow; set(value) { store.look = value; lookNow = value }
+    private var driverNow by mutableStateOf(store.driver)
+    var driver: String get() = driverNow; set(value) { store.driver = value; driverNow = value }
+    private var unitNow by mutableStateOf(store.pressureUnit)
+    var unit: PressureUnit get() = unitNow; set(value) { store.pressureUnit = value; unitNow = value }
+    private var autoNow by mutableStateOf(store.autoConnect)
+    var autoConnect: Boolean get() = autoNow; set(value) { store.autoConnect = value; autoNow = value; if (value) hub.lookForCar() }
+    private var parkNow by mutableStateOf(store.autoPark)
+    var autoPark: Boolean get() = parkNow; set(value) { store.autoPark = value; parkNow = value }
+    private var shareNow by mutableStateOf(store.shareDiagnostics)
+    var shareDiagnostics: Boolean get() = shareNow; set(value) { store.shareDiagnostics = value; shareNow = value; if (!value) store.resetInstallId() }
+    private var profileNow by mutableStateOf(store.profile)
+    var profile: VehicleProfile? get() = profileNow; set(value) { store.profile = value; profileNow = value }
+    val welcomed get() = store.welcomed
+    fun welcomeDone() { store.welcomed = true }
+    private var hiddenNow by mutableStateOf(store.hiddenToday)
+    val hidden: Set<String> get() = hiddenNow + hiddenDrive
+    /** Findings of Car health put aside until the car is connected again. */
+    var hiddenDrive by mutableStateOf(emptySet<String>()); private set
+    fun hideDrive(key: String) { hiddenDrive += key }
+    fun hideToday(key: String) { store.hiddenToday += key; hiddenNow = store.hiddenToday }
+
     init {
-        viewModelScope.launch {
-            var last = vehicleConnection.state.value.link
-            vehicleConnection.state.collect { s ->
-                val ended = s.link in setOf(VehicleLink.DISCONNECTED, VehicleLink.FAILED) && last !in setOf(VehicleLink.DISCONNECTED, VehicleLink.FAILED)
-                last = s.link
-                if (ended) reportSession()
-            }
-        }
+        // Searching for devices would disturb the connection.
+        viewModelScope.launch { connection.state.map { it.inProgress }.distinctUntilChanged().collect { if (it) bluetooth.stop() else hiddenDrive = emptySet() } }
     }
-    fun selectProfile(value: VehicleProfile?) { pause(); store.profile = value; mutableProfile.value = value }
-    fun setDark(value: Boolean) { store.darkTheme = value; mutableDark.value = value }
-    fun startDemo() { vehicleConnection.disconnect(); bluetooth.close(); mutableControls.value = DemoControls(); repository.connect() }
-    fun stopDemo() { repository.disconnect(); mutableControls.value = DemoControls() }
-    fun discover() { vehicleConnection.disconnect(); repository.disconnect(); bluetooth.start(); vehicleConnection.refreshPaired() }
-    fun connectVehicle(id: String) { profile.value?.let { stopDemo(); bluetooth.stop(); vehicleConnection.connect(id, it.family) } }
-    fun pause() { stopDemo(); bluetooth.close(); vehicleConnection.disconnect() }
-    override fun onCleared() { pause() }
+    fun demo(on: Boolean) { if (on) { bluetooth.close(); hub.startDemo() } else { hub.stopDemo(); hub.lookForCar() } }
+    fun search() { hub.stopDemo(); connection.disconnect(); bluetooth.start(); connection.refreshPaired() }
+    fun connect(id: String) { bluetooth.stop(); hub.connect(id) }
+    /** The big Connect button: the car the phone is joined to, else the only paired head unit. @return false if the user has to choose. */
+    fun connectBest(): Boolean {
+        hub.stopDemo(); hub.lookForCar(asked = true)
+        connection.refreshPaired()
+        if (connection.state.value.inProgress) return true
+        val only = connection.devices.value.singleOrNull() ?: return false
+        connect(only.id); return true
+    }
+    /** Tells the head unit which screen is open; it sends some readings only then. */
+    fun showing(page: HeadUnitPage) { if (connection.state.value.link == VehicleLink.ACTIVE) connection.engine.show(page) }
+    /** A screen that shows the car's health is open. */
+    fun healthShown(on: Boolean) = connection.engine.showHealth(on)
+    /** The screen went away. Searching stops; a car connection carries on. */
+    fun background() = bluetooth.close()
+    override fun onCleared() = background()
 }

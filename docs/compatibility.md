@@ -1,13 +1,40 @@
 # Compatibility and feature matrix
 
-No physical vehicle is verified compatible yet. Profile selection records the
-owner's choice; it does not detect hardware. Explicit experimental sessions now expose supported commands; see docs/live-integration.md. The primary
-test target is the user's 2018 XUV500 W7, with head-unit firmware still unknown.
+One car is confirmed: the owner's 2018 XUV500 W7. On 29 December 2026 XUV connected to it and
+range, economy, doors, climate, media and EcoSense readings arrived. Which controls act on the
+car has not been written down one by one yet. Every other car is unconfirmed.
+
+## Which XUV500 has what
+
+The original app has no list of models. The car sends one configuration code, and 18 of the
+app's screens show "Feature Not Available" when it is missing. Everything else depends on what
+was built into the car. Sources: Mahindra's 2018 brochure for the April 2018 car; press
+reports for the rest. "?" means no source says so for certain.
+
+| Car | BlueSense | Climate control | Tyre sensors | EcoSense | Connected Apps |
+| --- | --- | --- | --- | --- | --- |
+| 2015 to early 2018: W4 | No | No | No | No | No |
+| W6 | Yes | Yes | Reported without | Manual, from April 2017 | No |
+| W8 | Yes | Yes | Yes | Manual, from April 2017 | No |
+| W10 | Yes | Yes | Yes | Manual, from April 2017 | Yes |
+| April 2018 on: W3 | No | No | No | No | No |
+| W5 | No | No | No | No | No |
+| **W7** | Yes | Yes | **No** | Manual | No |
+| W9 | Yes | Yes | Yes | Manual | No |
+| W11, W11 (O) | Yes | Yes | Yes | Manual | Yes |
+| G AT | Yes | Yes | Yes | No | ? |
+| 2020 BS6: W5 | No | No | No | No | No |
+| BS6 W7 / W9 / W11 (O) | Yes | Yes | From W9 | Manual on W7 and W9; W11 (O) ? | ? |
+
+The app store text asks for infotainment software 7.0.0 or newer, and 9.0.0 for EcoSense. The
+first generation (2011 to 2014) used a different, older app and is not supported by XUV.
+
+## Evidence for each feature
 
 Evidence labels: **S** = inspected APK static path; **H** = historical developer
 or manufacturer description; **U** = hardware/firmware support needs-confirmation.
 See [research](research.md) for hashes, sources and scope, and [protocol](protocol.md)
-for the incompatible message formats. No feature is vehicle-verified.
+for the incompatible message formats. The table was written before the first car connection.
 
 | Feature | Original APK/documentation evidence | Required hardware / data source | Applicable variant evidence | Protocol status | OpenSense implementation |
 | --- | --- | --- | --- | --- | --- |
@@ -27,16 +54,15 @@ for the incompatible message formats. No feature is vehicle-verified.
 
 ## Vehicle profiles in the app
 
-| User-selectable family | Variants offered as research context | Current meaning |
-| --- | --- | --- |
-| XUV500 Legacy BlueSense | W8; Other / unsure | Candidate for original `com.visteon` head units |
-| XUV500 New BlueSense | W6, W8, W10, W7, W9, W11; Other / unsure | Candidate for newer `com.contus.mahindra.xuv500` head units |
+Variants W3 to W11 (O), G AT and Other / unsure. The variant labels the car and explains what
+it can never send, such as tyre pressures on a W7;
+every connection uses the newer `com.contus.mahindra.xuv500` protocol.
 
 Variants are choices for evidence collection, not promises of support. New Age
 and facelift naming overlap across model years/markets; a head-unit replacement
-can invalidate a year-based assumption. Selecting New BlueSense W7 does not claim
+can invalidate a year-based assumption. Selecting W7 does not claim
 that the newer 3.5 APK was proven on this specific car. An unknown or contradictory
-head unit should remain unavailable rather than silently using the other decoder.
+head unit should remain unavailable.
 
 ## Record needed for each future verification
 

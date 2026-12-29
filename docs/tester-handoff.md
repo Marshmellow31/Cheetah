@@ -1,6 +1,6 @@
 # OpenSense first tester handoff
 
-Use the OpenSense debug APK (`org.opensense.app`, `0.1.0-dev`) for an
+Use the OpenSense debug APK (`org.opensense.app`, `0.5.0`) for an
 experimental test. Do not send either original research APK from `apk-input/`.
 Local checks do not establish vehicle compatibility or full BlueSense parity.
 
@@ -13,48 +13,41 @@ uninstalling: a debug-signature mismatch can prevent an in-place update.
 
 ## Phone-only check
 
-1. Open Vehicle, Climate, Media, Insights and Settings. Check scrolling and readable
-   labels with the phone's larger text setting.
-2. Settings → Simulation: enable it, exercise climate/media previews, then disable
-   it. Confirm generated readings clear. Backgrounding also stops simulation.
-3. Add, edit and delete a synthetic fuel entry and reminder in Your garage. Check
-   theme/profile persistence after restarting.
-4. Deny Nearby devices permission, then grant it through app settings. Test Bluetooth
-   off/on and refresh paired devices. Expect recovery guidance and no invented data.
-5. Separately test document access, notification timing and user-started GPS trips
-   on the phone. Emulator results do not establish physical GPS or battery behavior.
+1. Choose **Look around first**, or Settings → Demo mode. Open Car, Cabin, Trips and Garage,
+   upright and sideways, and with the phone's larger text setting.
+2. In the demo, try climate, sources, stations and volume. Turn the demo off and confirm the
+   sample values are gone.
+3. Add, edit and delete a made-up fill-up and reminder. Restart and check they are kept.
+4. Refuse Nearby devices, then allow it. Turn Bluetooth off and on. Expect guidance and no
+   invented values.
+5. Try SOS with **practice** in SOS setup before relying on it. A real test text needs a SIM and
+   a person who knows it is a test.
+6. Check papers, notification times and a recorded trip on the phone itself.
 
 ## First parked vehicle check
 
 1. Use an authorized vehicle while safely parked. Identify the original working
-   BlueSense generation; the primary owner's target is New BlueSense → W7.
+   BlueSense generation; only the newer one is supported.
 2. Pair through Android Bluetooth settings and keep ordinary head-unit phone
    pairing connected. Close any other BlueSense app that could hold the connection.
-3. Settings → Bluetooth connection → Session diagnostics → Clear diagnostics.
-   Return to Bluetooth connection, refresh paired head units and connect deliberately.
-   Connecting sends startup/status requests automatically.
+3. Settings → Connection. The app connects by itself when the phone is joined
+   to the car; if not, press **Connect** on the Car screen.
 4. Record the time, connection message, received/rejected counters, and whether
    readings agree with the head unit. A socket connection alone is insufficient.
 5. Only after status reception and explicit owner agreement, try one supported
    media or climate action at a time and record the observed result. Stop if behavior
-   is unexpected. Legacy climate controls are unavailable; New temperature writes
+   is unexpected. Temperature writes
    require reported Celsius units. Do not test controls while driving.
-6. Background the app: the vehicle session should close and readings should clear.
-   Reconnection requires a deliberate user action.
+6. Lock the phone for a minute: the notification should stay and readings should still
+   be live on return. Switch the car off and on: the app should reconnect by itself.
 
 ## Logs and feedback
 
-Diagnostics are enabled automatically at **Settings → Bluetooth connection →
-Session diagnostics**. They contain the latest 100 allowlisted event codes with
-timestamps and stay in memory. They are lost when the app process ends; no file
-export, automatic upload or persistent crash report is implemented. Take screenshots
-before closing/restarting, and send them privately with the steps and timestamps.
-
-Vehicle logging currently records socket connection, outgoing message and generic
-session failure events. Received/rejected totals appear on the connection screen,
-but individual incoming frames, handshake completion, specific failure causes and
-disconnect reasons are not logged. This is sufficient for basic feedback, but may
-not explain a protocol failure. Do not promise complete troubleshooting evidence.
+Open **Settings → Connection → Send a problem report** and share the text. It holds the app
+and Android version, counts of accepted and rejected messages, whether the hello was answered
+(`hellos`, `welcomed`) and the latest connection attempts, never their contents. Attempts are
+kept after a restart; the shorter event list is not. Send the report privately with the time
+and what you did.
 
 Include expected versus actual behavior, reproducible steps, phone/Android version,
 head-unit firmware, selected profile and APK hash in each report. Keep full phone

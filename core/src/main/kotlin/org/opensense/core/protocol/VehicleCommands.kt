@@ -1,63 +1,50 @@
 package org.opensense.core.protocol
 
-import org.opensense.core.model.InfotainmentFamily
-
-enum class MediaAction { PLAY, PAUSE, NEXT, PREVIOUS, RADIO, CD, USB, IPOD, BLUETOOTH, AUX }
+enum class MediaAction { PLAY, PAUSE, NEXT, PREVIOUS, RADIO, CD, USB, IPOD, BLUETOOTH, AUX,
+    /** Held down, the original app sends FORWARD or REWIND, and PLAY on letting go. */
+    FORWARD, REWIND }
+/** What the phone is showing. The original app names its open screen to the head unit, which then sends that screen's readings. */
+enum class HeadUnitPage(internal val number: Int) { AUDIO(1), TYRES(8), VEHICLE(11), MENU(31),
+    /** Not screens but questions the original asks from its audio screen: the song title, the station, and the six stored stations. */
+    SONG(23), STATION(24), PRESETS(29),
+    /** The original's hidden test screen: engine, battery, brakes and lamps. It only reads. */
+    HEALTH(60) }
 enum class ClimateSwitch(val selector: Int) { AC(0), ECON(1), RECIRCULATE(4), AUTO(6), REAR(8) }
 
-/** Independently implemented from the two APK command generators. No arbitrary packet API. */
+/** Independently implemented from the newer app's command generators. No arbitrary packet API. */
 object VehicleCommands {
-    internal fun legacy(type: Int, feature: Int, function: Int, payload: List<Int>, number: Int = 0): ByteArray {
-        require(payload.size <= 255 && payload.all { it in 0..255 })
-        val bytes = (listOf(0xed, 1, 1, number, type, feature, function, payload.size) + payload + listOf(0, 0, 0xee))
-            .map(Int::toByte).toByteArray()
-        val crc = LegacyCrc16.compute(bytes, 8 + payload.size)
-        bytes[8 + payload.size] = (crc shr 8).toByte(); bytes[9 + payload.size] = crc.toByte()
-        return bytes
-    }
+    const val MAX_VOLUME = 30
     internal fun newer(id: Int, payload: List<Int>, checksumOverride: Int? = null): ByteArray {
         require(id in 0..255 && payload.size <= 255 && payload.all { it in 0..255 })
         val logical = listOf(id, checksumOverride ?: ((id + payload.size + payload.sum()) and 255), payload.size) + payload
         // Transmit raw nibbles. The +0x50 transformation belongs to receive ONLY.
         return logical.flatMap { listOf((it shr 4).toByte(), (it and 15).toByte()) }.toByteArray()
     }
-    fun startup(family: InfotainmentFamily) = when (family) {
-        InfotainmentFamily.LEGACY -> legacy(0x11, 5, 1, listOf(1))
-        InfotainmentFamily.NEW -> configuration()
-    }
+    /** Opens a session: the head unit answers with message 2. The original app sends this 1.5 seconds after connecting. */
+    fun hello() = newer(0, listOf(0))
+    /** Ends a session. The original app sends this just before it closes the connection. */
+    fun goodbye() = newer(0, listOf(1))
+    fun page(page: HeadUnitPage) = newer(3, listOf(page.number))
     fun configuration() = newer(46, listOf(0, 1, 1, 1, 2, 1))
     fun pollReply() = newer(1, listOf(0))
-    fun legacyAck(feature: Int, function: Int) = legacy(1, feature, function, listOf(1))
-    fun legacyAlertQuery(function: Int): ByteArray {
-        require(function in setOf(1, 2, 4, 5))
-        return legacy(2, 1, function, listOf(1))
+    fun media(action: MediaAction): ByteArray = when (action) {
+        MediaAction.PLAY -> newer(17, listOf(0)); MediaAction.PAUSE -> newer(17, listOf(1))
+        MediaAction.NEXT -> newer(17, listOf(3)); MediaAction.PREVIOUS -> newer(17, listOf(4))
+        MediaAction.IPOD -> newer(18, listOf(0)); MediaAction.USB -> newer(18, listOf(1))
+        // AUX is 2 and CD is 5, both in what the original sends and in what it reads.
+        MediaAction.AUX -> newer(18, listOf(2)); MediaAction.BLUETOOTH -> newer(18, listOf(3))
+        MediaAction.RADIO -> newer(18, listOf(4)); MediaAction.CD -> newer(18, listOf(5))
+        MediaAction.FORWARD -> newer(17, listOf(7)); MediaAction.REWIND -> newer(17, listOf(8))
     }
-    fun legacyRequest(feature: Int, function: Int) = legacy(0x20, feature, function, listOf(1), 1)
-    fun media(family: InfotainmentFamily, action: MediaAction): ByteArray = when (family) {
-        InfotainmentFamily.LEGACY -> legacy(0x11, 4, 1, listOf(when (action) {
-            MediaAction.PLAY, MediaAction.PAUSE -> 1 // original has a single toggle
-            MediaAction.NEXT -> 2; MediaAction.PREVIOUS -> 3; MediaAction.RADIO -> 4
-            MediaAction.CD -> 5; MediaAction.USB -> 6; MediaAction.IPOD -> 7
-            MediaAction.BLUETOOTH -> 8; MediaAction.AUX -> 9
-        }))
-        InfotainmentFamily.NEW -> when (action) {
-            MediaAction.PLAY -> newer(17, listOf(0)); MediaAction.PAUSE -> newer(17, listOf(1))
-            MediaAction.PREVIOUS -> newer(17, listOf(4)); MediaAction.NEXT -> newer(17, listOf(3))
-            else -> newer(18, listOf(when (action) {
-                MediaAction.IPOD -> 0; MediaAction.USB -> 1; MediaAction.AUX -> 5
-                MediaAction.BLUETOOTH -> 3; MediaAction.RADIO -> 4; MediaAction.CD -> 2
-                else -> error("unreachable")
-            }))
-        }
-    }
-    fun volume(family: InfotainmentFamily, value: Int): ByteArray {
-        require(value in 0..if (family == InfotainmentFamily.LEGACY) 45 else 30)
-        return if (family == InfotainmentFamily.LEGACY) legacy(0x11, 4, 2, listOf(value)) else newer(21, listOf(value))
-    }
-    fun radioMute(family: InfotainmentFamily, muted: Boolean): ByteArray =
-        if (family == InfotainmentFamily.NEW) newer(17, listOf(if (muted) 6 else 5))
-        else media(family, MediaAction.PLAY)
+    fun volume(value: Int): ByteArray { require(value in 0..MAX_VOLUME); return newer(21, listOf(value)) }
+    fun radioMute(muted: Boolean) = newer(17, listOf(if (muted) 6 else 5))
     fun radioPreset(position: Int): ByteArray { require(position in 1..6); return newer(25, listOf(position)) }
+    /** Offered by the original on the automatic bands only. */
+    fun refreshStations(am: Boolean) = newer(25, listOf(if (am) 0 else 1))
+    /** The units on the car's own displays. */
+    fun units(metric: Boolean) = newer(33, listOf(0, if (metric) 0 else 1))
+    /** Clears the EcoSense records in the head unit. */
+    fun resetEcoSense() = newer(44, listOf(1, 1))
     fun nextRadioBand() = newer(26, listOf(1))
     fun storeRadioPreset(position: Int, whole: Int, fraction: Int): ByteArray {
         require(position in 1..6 && whole in 0..65535 && fraction in 0..99)

@@ -1,25 +1,27 @@
 # Testing and verification
 
 Current live integration is documented in [live-integration.md](live-integration.md).
-`VehicleSessionTest` adds fixed outgoing vectors, startup/polling, fragmentation,
-corruption, typed status and per-field expiry checks. `LiveUiTest` uses explicitly
-synthetic states and no Bluetooth peer to check legacy status-only climate, unit
-gating, unavailable media and no optimistic updates. These tests do not prove a
-physical vehicle connection or command effect.
+`VehicleSessionTest` checks fixed outgoing vectors, startup/polling, typed status, silence
+and retry waits. `VehicleEngineTest` runs whole connections against a head unit simulated
+in memory: refused, hanging, silent, damaged, dropped and rapidly repeated ones.
+One simulated head unit says nothing until it hears the hello, as the original app expects.
+`everyButtonSendsWhatTheOriginalSends` presses every control and compares the bytes with ones
+written out by hand from the original app. These tests do not prove a physical vehicle
+connection or command effect.
 
-Phone expansion: `GarageTest` checks full-to-full fuel arithmetic and GPS estimate
-bounds. `GarageUiTest` uses synthetic records and restores the original dataset
-after each test; it exercises portrait-only configuration, CRUD, export exclusions,
-date/time controls, slider semantics and native screenshot fixtures. `ReminderDeliveryTest`
-posts/cancels only a synthetic app notification. `TripRecorderTest` waits for host
-emulator geo fixes and checks actual foreground-service persistence/stop behavior.
-Keep this last test separate from the ordinary suite: it requires coordinated
-emulator fix injection after `files/gps-test-ready` appears, not arbitrary real GPS.
+`ScreensTest.kt` needs no phone or emulator. `DrawingTest` draws every screen on a phone and a
+tablet, upright and sideways, with a still picture in place of the 3D car; look at the results
+in `app/build/screens/`. The `Buttons…Test` classes press every button on every screen,
+including those in dialogs, and fail when one crashes or changes nothing. What each button did
+is written to `app/build/screens/buttons-*.txt`.
+
+Two tests need an emulator or phone: `ReminderDeliveryTest` posts a synthetic notification, and
+`TripRecorderTest` waits for injected GPS fixes after `files/gps-test-ready` appears.
 
 Run these checks from the repository root with the JDK and Android SDK configured as described in the README:
 
 ```powershell
-.\gradlew.bat :core:test :app:lintDebug :bluetooth:lintDebug :app:assembleDebug
+.\gradlew.bat :core:test :car3d:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :bluetooth:lintDebug :app:assembleDebug
 python -m unittest discover -s tools -p 'test_*.py' -v
 ```
 
@@ -35,7 +37,7 @@ non-identity export is a reviewed record export, not a full identity/document/GP
 
 Core tests exercise synthetic round trips, split/concatenated frames, invalid fields, oversized-frame recovery, binary garbage, decoder reset, seeded garbage, rejection of real-protocol input, reconnect state, bounded retries, cancellation, stale partial data, capability boundaries, and bounded diagnostic storage.
 
-Recovered framing tests also cover the legacy CRC-16 independent check value, payload markers, all split boundaries, corrupted checksums/trailers, zero and maximum structural payload lengths, and bounded noise. New BlueSense cases cover nibble encoding, additive-checksum overflow, length/alphabet failures, fragmentation, concatenation and explicit alignment reset. Fixtures are synthetic: none is a captured vehicle response.
+Recovered framing tests cover nibble encoding, additive-checksum overflow, length/alphabet failures, fragmentation, concatenation and recovery after damaged data. Fixtures are synthetic: none is a captured vehicle response.
 
 Recorded local results for this session are in [PROGRESS](../PROGRESS.md). Build and
 instrumentation results apply to the named source state; CI has not run remotely.
@@ -54,7 +56,7 @@ Instrumentation must account for Settings-only profile selection/simulation and 
 
 | Area | Steps | Expected behavior |
 | --- | --- | --- |
-| First launch | Fresh app; choose each family/variant through Settings | Dashboard opens directly; selection persists; compatibility stays unverified |
+| First launch | Fresh app; choose each variant through Settings | Dashboard opens directly; selection persists; compatibility stays unverified |
 | Persistence | Change profile and theme; restart app | Preferences restore without telemetry or discovery results |
 | Simulation | Start, stop, restart; background during an active demo | Values remain explicitly simulated; stop/background clears data; no automatic restart |
 | Permission denial | Deny permission; return from Android app settings after granting | Helpful recovery message; discovery starts only after user action |

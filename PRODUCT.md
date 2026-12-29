@@ -4,7 +4,7 @@
 
 ## Platform
 
-android · portrait-only phone experience
+android · phones and tablets, upright and sideways
 
 ## Users and purpose
 
@@ -13,11 +13,11 @@ applications. Primary test vehicle: user-owned 2018 W7. Operated while safely pa
 
 ## Capabilities and constraints
 
-Native Kotlin/Compose/Material 3 app with Classic discovery/SDP and explicit
-Legacy/New RFCOMM sessions. APK-derived media/newer-HVAC commands are implemented;
+Native Kotlin/Compose/Material 3 app with Classic discovery/SDP and automatic
+or manual sessions over the newer BlueSense protocol. APK-derived media/HVAC commands are implemented;
 physical acceptance and effects remain unverified. Synthetic data must stay labelled
-and isolated. Actual connection requires deliberate head-unit selection.
-Vehicle profile and simulation entry belong in Settings, without first-run gating.
+and isolated. The app connects by itself only to a head unit already joined to the phone and named MAHINDRA or XUV500.
+Vehicle profile and demo mode belong in Settings. The first run asks for each permission with its reason; every step can be skipped.
 Dark theme defaults on; users may choose light mode. No account or network permission.
 The user confirmed private phone storage and Android sharing; skip cloud accounts
 and Wear OS for this version. Ownership tools include fuel diary, reminders,
