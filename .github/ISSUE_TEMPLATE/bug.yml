@@ -1,5 +1,5 @@
 name: Bug report
-description: Report an OpenSense app problem with reproducible, sanitized steps.
+description: Report a Cheetah app problem with reproducible, sanitized steps.
 body:
   - type: markdown
     attributes:

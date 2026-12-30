@@ -36,16 +36,16 @@ signed with a test key. Its link names the tag, because `latest` skips pre-relea
 
 The file name never changes, so this always gives the newest release that is not a pre-release:
 
-`https://github.com/Marshmellow31/OpenSense/releases/latest/download/Cheetah.apk`
+`https://github.com/Marshmellow31/Cheetah/releases/latest/download/Cheetah.apk`
 
 Version, date, size and download count come from
-`https://api.github.com/repos/Marshmellow31/OpenSense/releases/latest`.
+`https://api.github.com/repos/Marshmellow31/Cheetah/releases/latest`.
 
 ```html
-<a id="xuv" href="https://github.com/Marshmellow31/OpenSense/releases/latest/download/Cheetah.apk">Download Cheetah for Android</a>
+<a id="xuv" href="https://github.com/Marshmellow31/Cheetah/releases/latest/download/Cheetah.apk">Download Cheetah for Android</a>
 <script>
   // The link works without this; it only adds the version and the size.
-  fetch("https://api.github.com/repos/Marshmellow31/OpenSense/releases/latest")
+  fetch("https://api.github.com/repos/Marshmellow31/Cheetah/releases/latest")
     .then(r => r.ok ? r.json() : Promise.reject())
     .then(release => {
       const apk = release.assets.find(a => a.name === "Cheetah.apk");

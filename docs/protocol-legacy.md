@@ -1,6 +1,6 @@
 # Legacy XUV500 protocol profile
 
-> Research only. OpenSense 0.4.0 removed its Legacy BlueSense decoder and commands.
+> Research only. Cheetah 0.4.0 removed its Legacy BlueSense decoder and commands.
 
 Status: **verified static artifact evidence; needs-confirmation on hardware**.
 This profile describes `com.visteon` version `0.46`, version code `1`, from APK
@@ -34,7 +34,7 @@ REA evidence: `ev_280033a9b596e46cbb1f26bbf33eee3c8542decc1408f46fd150c4ad7c777f
 ## Packet layout
 
 All offsets are zero-based. The payload length is treated as an unsigned byte in
-OpenSense's defensive offline parser; original parser arithmetic uses Java signed
+Cheetah's defensive offline parser; original parser arithmetic uses Java signed
 bytes in several places, so payloads above 127 bytes require hardware confirmation.
 
 | Offset | Meaning | Static observations |
@@ -83,13 +83,13 @@ up to five times at twenty-second intervals until its startup flag is set.
 Its ACK path sets that flag based on function `01`, requests vehicle, climate,
 song, volume and audio state, and starts further timed alert requests.
 The original NACK path also sets the startup flag for function `01`.
-OpenSense does not reproduce that permissive handshake.
+Cheetah does not reproduce that permissive handshake.
 
 The receive path calls `parseReceivedData` from
 `BluetoothXUVService$ConnectedThread.run` at DEX code-unit offset 80, invoking
 method index 486. Its original implementation treats each socket read as a
 complete packet, initially uses 4096 bytes then 100 bytes, and does not reliably
-honor the read length. OpenSense's offline decoder implements bounded stream
+honor the read length. Cheetah's offline decoder implements bounded stream
 framing independently. Disconnect/error paths close streams, return to a listening
 state and report connection loss; HFP/adapter broadcasts can trigger another
 connection attempt. Timing/reconnection behavior has not been exercised on a car.

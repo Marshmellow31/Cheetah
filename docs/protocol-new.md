@@ -11,7 +11,7 @@ The transport constant in `com.contus.mahindra.xuv500.utils.b` is SPP UUID
 `00001101-0000-1000-8000-00805F9B34FB`. Its inner connection thread `b.a` calls
 `createInsecureRfcommSocketToServiceRecord`. An IOException path tries the hidden
 `createRfcommSocket(1)` method reflectively, but nothing reads from that socket and the
-state never becomes connected, so the path is dead. OpenSense does not use it;
+state never becomes connected, so the path is dead. Cheetah does not use it;
 see [current implementation and limits](live-integration.md).
 
 `utils.a.a(Context)` obtains Android's HEADSET profile and inspects connected
@@ -43,7 +43,7 @@ socket write path passes them directly to `OutputStream.write`. The incoming
 0x50 offset must not be assumed in the outgoing direction. `VehicleCommands` now
 implements independent outgoing encoders for reviewed startup/media/HVAC commands.
 
-There is no confirmed sync delimiter in this format. OpenSense's
+There is no confirmed sync delimiter in this format. Cheetah's
 `NewBlueSenseStreamDecoder` supports fragments and concatenation. After a bad
 symbol or checksum it slides forward one byte at a time until a frame has a valid
 checksum and an ID/length the head unit is known to send. A partial frame is

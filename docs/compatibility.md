@@ -37,7 +37,7 @@ or manufacturer description; **U** = hardware/firmware support needs-confirmatio
 See [research](research.md) for hashes, sources and scope, and [protocol](protocol.md)
 for the incompatible message formats. The table was written before the first car connection.
 
-| Feature | Original APK/documentation evidence | Required hardware / data source | Applicable variant evidence | Protocol status | OpenSense implementation |
+| Feature | Original APK/documentation evidence | Required hardware / data source | Applicable variant evidence | Protocol status | Cheetah implementation |
 | --- | --- | --- | --- | --- | --- |
 | Bluetooth discovery/status | S: both transport paths use Classic SPP | Compatible factory/replacement head unit and Android adapter | H: legacy W8; newer New Age/facelift leads; W7 U | Separate framing profiles recovered statically; car session U | Explicit family-specific RFCOMM plus discovery/SDP; hardware untested |
 | Music/media | S: legacy RadioActivity/audio functions; newer AudioControl and media IDs 19/20/21/23 | Head-unit source/playback service; supported media source | Exact per-trim availability U | Raw framing decoded offline; control behavior U | Live source/playback/volume commands and status; radio details partial |

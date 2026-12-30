@@ -2,12 +2,12 @@
 
 <img src="docs/logo/cheetah.webp" width="112" alt="A cheetah's face, the app's icon">
 
-[![Android checks](https://github.com/Marshmellow31/OpenSense/actions/workflows/android.yml/badge.svg)](https://github.com/Marshmellow31/OpenSense/actions/workflows/android.yml)
+[![Android checks](https://github.com/Marshmellow31/Cheetah/actions/workflows/android.yml/badge.svg)](https://github.com/Marshmellow31/Cheetah/actions/workflows/android.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 An independent, native Android research preview for Mahindra XUV500 owners. One 3D car stays on screen and shows what is happening: open doors, low tyres, airflow, lights. Phones and tablets, upright and sideways.
 
-Cheetah is the app; OpenSense is this project. Both are unofficial and are not affiliated with Mahindra or the original BlueSense developers.
+Cheetah was first called OpenSense, so its package name is still `org.opensense.app`. It is unofficial and is not affiliated with Mahindra or the original BlueSense developers.
 
 **Status: 0.6.1 · preview.** The aim is a free, maintainable replacement
 for compatible XUV500 BlueSense installations. The current APK is a functional
@@ -18,7 +18,7 @@ cars are unconfirmed; see [which XUV500 has what](docs/compatibility.md).
 
 **Car health is beta.** It did not work when tried in that car and is still being tested.
 
-**Download:** [Cheetah 0.6.1 preview for Android 8 and newer](https://github.com/Marshmellow31/OpenSense/releases/tag/v0.6.1-dev).
+**Download:** [Cheetah 0.6.1 preview for Android 8 and newer](https://github.com/Marshmellow31/Cheetah/releases/tag/v0.6.1-dev).
 
 ## Screenshots
 
@@ -45,7 +45,7 @@ full handoff, remaining issues and validation boundaries.
 | Bluetooth discovery / service inspection | Implemented; physical radio validation pending | Permission-aware Classic discovery and standard SDP |
 | Private ownership tools | Implemented | Fuel diary, reminders, records, documents/manual, parking, GPS trips and assistance; [scope](docs/phone-feature-parity.md) |
 | Local validation | Passing | 137 JVM tests, including one that presses every button in four window sizes and one that fails if a screen needs scrolling; release build timed on a phone |
-| Public CI / development APK | Check latest run | [Android checks](https://github.com/Marshmellow31/OpenSense/actions/workflows/android.yml) builds/tests/lints and provides `OpenSense-debug`; old artifact is historical |
+| Public CI / development APK | Check latest run | [Android checks](https://github.com/Marshmellow31/Cheetah/actions/workflows/android.yml) builds/tests/lints and provides `Cheetah-debug`; old artifact is historical |
 | Real head-unit compatibility | One car | Readings arrive from a 2018 W7; firmware and other cars still to be recorded |
 | Vehicle controls | Experimental implementation | Media and HVAC; effects need parked hardware confirmation |
 | Design | New in 0.5.0 | New design in 0.5.0 with a live 3D car; screens drawn automatically in four window sizes, dark and light |
@@ -72,7 +72,7 @@ car, account sync and posting to social networks. [The list](docs/phone-feature-
 
 **Confirmed on one car only.** The app connects when the phone joins a head unit named MAHINDRA or XUV500, or when you pick one in Settings → Connection. Startup/status messages are automatic; supported media/HVAC commands are user-triggered. A foreground service keeps the connection running with the screen off. Readings clear when the session ends or nothing valid arrives for 20 seconds. See [what matches the originals and what remains](docs/live-integration.md).
 
-The two research targets are the original `com.visteon` app, version `0.46`, and `com.contus.mahindra.xuv500`, version `3.5`. Use the research documentation for evidence and provenance; package names alone do not authenticate a publisher. Neither original app needs to be installed to build or run OpenSense.
+The two research targets are the original `com.visteon` app, version `0.46`, and `com.contus.mahindra.xuv500`, version `3.5`. Use the research documentation for evidence and provenance; package names alone do not authenticate a publisher. Neither original app needs to be installed to build or run Cheetah.
 
 ## How this project was built
 
@@ -117,16 +117,16 @@ the standard SPP UUID, but their wire formats are different:
 | Legacy `com.visteon` 0.46 | Secure RFCOMM socket factory | `ED` / `EE` binary envelope, length field and CRC-16 |
 | New `com.contus.mahindra.xuv500` 3.5 | Insecure RFCOMM socket factory; legacy reflective fallback present | Nibble encoding with incoming 0x50 offset, length field and additive checksum |
 
-OpenSense implements the framing as independently testable parsers. Sharing an SPP UUID does
+Cheetah implements the framing as independently testable parsers. Sharing an SPP UUID does
 not make the profiles interchangeable. Exact session requirements, telemetry
 units, head-unit firmware behavior and per-variant support need corroborating
 captures. The specifications include class/method anchors and REA Evidence IDs:
 [protocol overview](docs/protocol.md), [legacy](docs/protocol-legacy.md),
 [new BlueSense](docs/protocol-new.md).
 
-## How the OpenSense APK works
+## How the Cheetah APK works
 
-OpenSense is a new native Android application, package `org.opensense.app`. It is
+Cheetah is a new native Android application, package `org.opensense.app`. It is
 not a patched or repackaged BlueSense APK. It uses Kotlin, Jetpack Compose,
 Material 3, a view model, coroutines and Flow, with four Gradle modules:
 
@@ -181,14 +181,14 @@ no account or analytics. For testing and returning useful feedback, follow the
 ## Get a development APK
 
 For the first experimental tester build, use the
-[GitHub prerelease](https://github.com/Marshmellow31/OpenSense/releases/tag/v0.1.0-dev)
+[GitHub prerelease](https://github.com/Marshmellow31/Cheetah/releases/tag/v0.1.0-dev)
 and follow the [tester handoff](docs/tester-handoff.md). Diagnostics are enabled
 automatically but must be captured before restarting the app. Physical head-unit
 compatibility is still unverified.
 
 Build locally using the instructions below, or open
-[Android checks in GitHub Actions](https://github.com/Marshmellow31/OpenSense/actions/workflows/android.yml).
-Select a successful run and download the **OpenSense-debug** artifact from its
+[Android checks in GitHub Actions](https://github.com/Marshmellow31/Cheetah/actions/workflows/android.yml).
+Select a successful run and download the **Cheetah-debug** artifact from its
 Artifacts section. Unzip it to obtain `XUV 500-debug.apk`. Artifacts are generated
 only when that run's checks pass and are retained for 14 days. GitHub may require
 sign-in to download them.
@@ -197,7 +197,7 @@ This is a debug research build, not a production release or a verified vehicle
 replacement. There is no published Play Store release. The original archival
 APKs are not distributed in this repository or in CI artifacts.
 
-The [first successful published build](https://github.com/Marshmellow31/OpenSense/actions/runs/38847498840)
+The [first successful published build](https://github.com/Marshmellow31/Cheetah/actions/runs/38847498840)
 is from commit `6c25274`, verified on 16 October 2026. Its `OpenSense-debug`
 artifact is available until 30 October 2026; use a newer successful run after
 that date or build locally. The final publication-status documentation update
@@ -279,4 +279,4 @@ Original APKs, decompiled source, packet captures, and private analysis stay out
 
 See [research](docs/research.md), [protocol findings](docs/protocol.md), [compatibility](docs/compatibility.md), [vehicle evidence needed](docs/vehicle-test-plan.md), [architecture](docs/architecture.md), [testing](docs/testing.md), [contribution guidance](CONTRIBUTING.md), and [security reporting](SECURITY.md). Current build and device validation evidence must be reported separately; a successful build does not establish real-car compatibility. Physical-device and vehicle verification remain pending.
 
-OpenSense's original code is licensed under [MIT](LICENSE). This license does not grant rights to original BlueSense APKs, branding, or other third-party material. MIT was selected as a simple permissive license for the independently authored implementation.
+Cheetah's original code is licensed under [MIT](LICENSE). This license does not grant rights to original BlueSense APKs, branding, or other third-party material. MIT was selected as a simple permissive license for the independently authored implementation.

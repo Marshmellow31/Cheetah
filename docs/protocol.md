@@ -2,7 +2,7 @@
 
 As of 2026-10-16, two distinct protocol families have **verified static APK evidence**.
 Neither has been verified with a vehicle capture or a physical Android phone.
-OpenSense implements independent decoders and experimental explicit RFCOMM sessions
+Cheetah implements independent decoders and experimental explicit RFCOMM sessions
 for both families. Startup, status and supported control paths now use those
 decoders; hardware compatibility remains unverified. The simulated dashboard is a
 separate code path. See [current integration and differences](live-integration.md).
@@ -13,7 +13,7 @@ separate code path. See [current integration and differences](live-integration.m
 - **verified — local test**: passed a named test using synthetic inputs, not a vehicle.
 - **historical**: manufacturer/developer documentation or an archival catalogue claim.
 - **needs-confirmation**: unresolved on a specific head unit, firmware, variant or phone.
-- **recommendation-not-fact**: a design choice for OpenSense.
+- **recommendation-not-fact**: a design choice for Cheetah.
 
 See [research and artifact identities](research.md), [legacy specification](protocol-legacy.md),
 [new specification](protocol-new.md), and [feature compatibility](compatibility.md).
@@ -36,7 +36,7 @@ Original APKs, assets and decompiled source are excluded from the public project
 A shared SPP UUID does **not** make the protocols interchangeable. The selected
 profile is user-supplied context, not detected vehicle identity or proof of support.
 No custom cryptographic authentication challenge was found in the inspected paths;
-vehicle-side authentication and pairing requirements remain unverified. OpenSense
+vehicle-side authentication and pairing requirements remain unverified. Cheetah
 does not reproduce reflective socket fallbacks or try to bypass pairing.
 
 ## Data origin boundary
@@ -45,7 +45,7 @@ Both APK transport paths read from the infotainment system. That establishes the
 app's immediate Bluetooth peer; it does not identify the underlying ECU or bus for
 each signal. Door/body, HVAC and TPMS data plausibly reach the head unit from other
 modules, but their routing, identifiers and hardware fitment need evidence.
-There is no OBD, CAN, ECU or firmware access in OpenSense.
+There is no OBD, CAN, ECU or firmware access in Cheetah.
 
 The newer app also includes phone location, local records, wearable messaging,
 social/cloud and emergency assistance paths. A UI tile is insufficient evidence
@@ -75,5 +75,5 @@ the full parked-location selection/persistence path requires further tracing.
 - Which capabilities are advertised versus inferred from received messages?
 
 The decoders intentionally expose raw packet fields. They do not feed the dashboard
-or classify a parsed packet as a real vehicle measurement. `SIM1` is an OpenSense
+or classify a parsed packet as a real vehicle measurement. `SIM1` is a Cheetah
 test-only format and is never presented as a recovered vehicle protocol.

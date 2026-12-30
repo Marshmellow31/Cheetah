@@ -1,5 +1,5 @@
 ---
-name: OpenSense
+name: Cheetah
 description: A calm Glacier Blue garage companion for XUV500 owners
 colors:
   primary: "#A9C7FF"
@@ -72,13 +72,13 @@ components:
     padding: "12dp 0"
 ---
 
-# Design System: OpenSense
+# Design System: Cheetah
 
 ## Overview
 
 **Creative North Star: "A calm garage display"**
 
-OpenSense extends the user-approved Glacier Blue Material 3 world established on 16 October 2026. A real XUV500 cutout rests on a low oval platform on Vehicle; quiet headings, aligned readings, tonal actions and grouped status rows make it an automotive companion. The image is illustrative, not proof of a selected variant's equipment. Retain the existing asset; 3D remains deferred.
+Cheetah extends the user-approved Glacier Blue Material 3 world established on 16 October 2026. A real XUV500 cutout rests on a low oval platform on Vehicle; quiet headings, aligned readings, tonal actions and grouped status rows make it an automotive companion. The image is illustrative, not proof of a selected variant's equipment. Retain the existing asset; 3D remains deferred.
 
 The built ownership extension uses the same world for private phone records: full task routes, readable forms, grouped lists and useful empty states. Material 3 supplies native structure and interaction. Dark is the fresh-install default; an explicit light choice persists. This remains a portrait-only phone product with Vehicle, Climate, Media and Insights as its four main destinations. Vehicle generation, simulation and appearance remain in Settings without an onboarding gate. Private phone storage and deliberate Android handoffs constrain the interface; cloud accounts and Wear OS are outside the confirmed scope.
 

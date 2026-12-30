@@ -1,6 +1,6 @@
-# OpenSense first tester handoff
+# Cheetah first tester handoff
 
-Use the OpenSense debug APK (`org.opensense.app`, `0.5.0`) for an
+Use the Cheetah debug APK (`org.opensense.app`, `0.5.0`) for an
 experimental test. Do not send either original research APK from `apk-input/`.
 Local checks do not establish vehicle compatibility or full BlueSense parity.
 

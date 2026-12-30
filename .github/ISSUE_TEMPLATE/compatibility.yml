@@ -9,7 +9,7 @@ body:
     attributes:
       label: Original app family
       options:
-        - Older BlueSense (com.visteon), no longer supported by OpenSense
+        - Older BlueSense (com.visteon), no longer supported by Cheetah
         - New BlueSense (com.contus.mahindra.xuv500)
         - Unknown
     validations:

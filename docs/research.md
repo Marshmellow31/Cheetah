@@ -58,7 +58,7 @@ Gson, Facebook, Twitter4J, Glide, Picasso, AndroidSVG, ZXing, OkHttp/Okio and
 application-specific EcoSense/wearable/location/database paths. This identifies
 packaged code families, not a fully versioned software bill of materials. No
 credentials, tokens, original icons or other proprietary assets were copied into
-OpenSense. Its own manifest does not inherit those broad legacy permissions.
+Cheetah. Its own manifest does not inherit those broad legacy permissions.
 
 ## Historical application generations
 

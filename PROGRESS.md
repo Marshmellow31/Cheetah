@@ -1,4 +1,6 @@
-# OpenSense progress
+# Cheetah progress
+
+Older entries below use the project's first name, OpenSense.
 
 ## 30 December 2026 — 0.6.1 Cheetah, and Car health marked as beta
 
@@ -166,7 +168,7 @@ That authorizes this implementation; no actual vehicle experiment was performed.
 The user authorized finishing documentation and pushing this milestone to main.
 Source commit **24a8ec87440221298a0501b943ce732a0c681236** was pushed and
 verified against remote main. The earlier public CI artifact is historical.
-[Milestone CI run 38921437206](https://github.com/Marshmellow31/OpenSense/actions/runs/38921437206)
+[Milestone CI run 38921437206](https://github.com/Marshmellow31/Cheetah/actions/runs/38921437206)
 was **in progress at the day-end handoff**, not yet a verified remote pass.
 
 ## Current vehicle integration
@@ -367,7 +369,7 @@ alongside theme choice and establishes no compatibility.
   independently authored OpenSense development APK after successful checks.
   Initial remote run reached SDK setup, then failed because the setup action
   requested the obsolete `tools` package. Its package selection was corrected to
-  `platform-tools`. The subsequent [GitHub run 38847498840](https://github.com/Marshmellow31/OpenSense/actions/runs/38847498840)
+  `platform-tools`. The subsequent [GitHub run 38847498840](https://github.com/Marshmellow31/Cheetah/actions/runs/38847498840)
   **passed** on commit `6c2527407199afa5ecdded9157a23d48f866112f`:
   Linux build, app/Bluetooth lint, JVM tests and Python tests all succeeded.
   `OpenSense-debug` artifact ID `12023593844` was uploaded successfully; it contains
@@ -398,7 +400,7 @@ reproducible evidence.
 
 ## Repository / release state
 
-Public repository: [Marshmellow31/OpenSense](https://github.com/Marshmellow31/OpenSense).
+Public repository: [Marshmellow31/Cheetah](https://github.com/Marshmellow31/Cheetah).
 Initial project commit: `95054cc40334ec2cbd4b16893af823596b0f5b43`, pushed to
 `main` and verified against the remote branch. Repository visibility and default
 branch were confirmed as PUBLIC and `main`. The user explicitly authorized creation,

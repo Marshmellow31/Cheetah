@@ -36,10 +36,10 @@ jobs:
         run: bash ./gradlew --no-daemon :core:test :app:lintDebug :bluetooth:lintDebug :app:assembleDebug
       - name: Test static archive inspector with synthetic fixtures
         run: python -m unittest discover -s tools -p 'test_*.py' -v
-      - name: Upload OpenSense development APK
+      - name: Upload Cheetah development APK
         uses: actions/upload-artifact@v4
         with:
-          name: OpenSense-debug
+          name: Cheetah-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14

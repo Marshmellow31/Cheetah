@@ -41,7 +41,7 @@ For a later approved recording using a suitable test setup:
 5. Turn snoop logging off after the test. Do not share a full phone bugreport publicly.
 
 No guessed initialization, read query, replay or control command should be sent
-from OpenSense until its effect has been reviewed. Owner approval is required
+from Cheetah until its effect has been reviewed. Owner approval is required
 before newly reverse-engineered controls. Never access safety-critical ECUs,
 attempt authentication bypass, or modify infotainment/vehicle firmware.
 

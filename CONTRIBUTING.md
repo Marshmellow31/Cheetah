@@ -1,4 +1,4 @@
-# Contributing to OpenSense
+# Contributing to Cheetah
 
 Inspect the current implementation and research evidence before changing behavior. Keep contributions focused and preserve unrelated work. Describe what the user will observe, how you checked it, and what remains unverified.
 

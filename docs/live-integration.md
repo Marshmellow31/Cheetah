@@ -111,7 +111,7 @@ This is **not exact runtime equivalence**. The following remain explicit:
 
 1. Record phone/API, selected family, head-unit model/firmware and original working
    app family. Close the original app so it cannot compete for the SPP connection.
-2. Pair normally, open OpenSense and connect explicitly while parked. Verify the
+2. Pair normally, open Cheetah and connect explicitly while parked. Verify the
    socket reaches application startup and incoming message counts increase.
 3. Compare DTE, climate status, source and volume with the head-unit display.
    Treat every mismatch as a failed mapping; do not infer tyre safety from this app.

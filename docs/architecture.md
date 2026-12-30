@@ -2,7 +2,7 @@
 
 This page describes the current app. The plan for the next one is in [app-map.md](app-map.md).
 
-OpenSense uses native Kotlin/Compose with four modules. Live integration is
+Cheetah uses native Kotlin/Compose with four modules. Live integration is
 experimental and APK-derived; physical car and phone radio behavior are unverified.
 
 | Module | Responsibility |

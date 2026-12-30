@@ -1,6 +1,6 @@
 # Security reporting
 
-OpenSense is an experimental compatibility build. It implements simulation, Classic discovery/SDP and automatic or user-started RFCOMM sessions with startup/status and supported media/HVAC commands. Vehicle effects have not been tested on hardware. Permissions, bounded parsing, lifecycle cancellation, write allowlists and expiry are security-relevant; see docs/live-integration.md.
+Cheetah is an experimental compatibility build. It implements simulation, Classic discovery/SDP and automatic or user-started RFCOMM sessions with startup/status and supported media/HVAC commands. Vehicle effects have not been tested on hardware. Permissions, bounded parsing, lifecycle cancellation, write allowlists and expiry are security-relevant; see docs/live-integration.md.
 
 The phone feature expansion stores user-created records and requested GPS history
 privately with AtomicFile. Document links use explicit provider grants. Trip GPS
@@ -14,7 +14,7 @@ Do not post exploitable details, original APKs, private links, device names or a
 
 When this project has a public GitHub repository with private vulnerability reporting enabled, use its **Security → Report a vulnerability** action. If that action is unavailable, open a minimal issue requesting a private reporting channel, without disclosing the vulnerability or sensitive evidence. No dedicated reporting email or response-time commitment is configured in this initial workspace.
 
-A useful private report contains the affected OpenSense revision, Android version, relevant permissions, reproducible steps, expected and actual behavior, and a sanitized explanation of impact. Specify whether evidence came from source review, simulation, an emulator, a physical phone, or an owner-authorized stationary vehicle.
+A useful private report contains the affected Cheetah revision, Android version, relevant permissions, reproducible steps, expected and actual behavior, and a sanitized explanation of impact. Specify whether evidence came from source review, simulation, an emulator, a physical phone, or an owner-authorized stationary vehicle.
 
 ## Review priorities
 
