@@ -1,6 +1,6 @@
 # The original app, screen by screen
 
-What the newer BlueSense 3.5 offers and where it is in XUV 0.6.0. Read from the original's
+What the newer BlueSense 3.5 offers and where it is in Cheetah 0.6.1. Read from the original's
 screens and message builders on 29 December 2026. The exact bytes are in
 [protocol-new.md](protocol-new.md).
 
@@ -10,7 +10,7 @@ from a real 2018 W7 since 29 December 2026; the controls have not been ticked of
 
 ## Screens that talk to the car
 
-| Original | Button or reading | In XUV |
+| Original | Button or reading | In Cheetah |
 | --- | --- | --- |
 | Audio | iPod, USB, AUX, Bluetooth | Cabin → Media, the row of sources |
 | Audio | Radio / band | Sources → Radio; Stations → band button |
@@ -27,12 +27,12 @@ from a real 2018 W7 since 29 December 2026; the controls have not been ticked of
 | Doors, lamps, wipers | Readings only, as in the original | Doors and lights |
 | EcoSense | Score, events, driver, ranking, history, reset | Trips → Score |
 | Settings | Units on the car's displays | Settings → Connection, while connected |
-| Hidden | Test screen with engine, brake and lamp readings, which nothing opens | Car → Health, if the car answers; not yet confirmed in a car |
+| Hidden | Test screen with engine, brake and lamp readings, which nothing opens | Car → Health (beta); did not work when tried in a 2018 W7 |
 | Alerts | Doors, service, range, over speed | Settings → Notifications, each with its own switch |
 
 ## Screens of the phone alone
 
-| Original | In XUV |
+| Original | In Cheetah |
 | --- | --- |
 | Fuel log | Garage → Fuel log |
 | Reminders | Garage → Reminders, by date, distance or both |
@@ -43,7 +43,7 @@ from a real 2018 W7 since 29 December 2026; the controls have not been ticked of
 | Assistance call | Garage → Owner and car; your own number or Mahindra's |
 | Mahindra on the web | Settings → Mahindra's website |
 
-New in XUV: 3D car with live state, drive view, recorded trips, notifications for everything,
+New in Cheetah: 3D car with live state, drive view, recorded trips, notifications for everything,
 widget, tiles, shortcuts, backup and restore, tablets and sideways, practice SOS.
 
 ## Left out on purpose

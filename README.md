@@ -1,27 +1,31 @@
-# OpenSense
+# Cheetah for XUV500
+
+<img src="docs/logo/cheetah.webp" width="112" alt="A cheetah's face, the app's icon">
 
 [![Android checks](https://github.com/Marshmellow31/OpenSense/actions/workflows/android.yml/badge.svg)](https://github.com/Marshmellow31/OpenSense/actions/workflows/android.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 An independent, native Android research preview for Mahindra XUV500 owners. One 3D car stays on screen and shows what is happening: open doors, low tyres, airflow, lights. Phones and tablets, upright and sideways.
 
-OpenSense is unofficial and is not affiliated with Mahindra or the original BlueSense developers.
+Cheetah is the app; OpenSense is this project. Both are unofficial and are not affiliated with Mahindra or the original BlueSense developers.
 
-**Status: 0.6.0 · preview.** The aim is a free, maintainable replacement
+**Status: 0.6.1 · preview.** The aim is a free, maintainable replacement
 for compatible XUV500 BlueSense installations. The current APK is a functional
 experimental compatibility build for the newer BlueSense protocol, with
 APK-derived status decoding and supported media/climate commands.
 **It connects to a real 2018 XUV500 W7 since 29 December 2026 and shows its readings.** Other
 cars are unconfirmed; see [which XUV500 has what](docs/compatibility.md).
 
-**Download:** [XUV 0.6.0 preview for Android 8 and newer](https://github.com/Marshmellow31/OpenSense/releases/tag/v0.6.0-dev).
+**Car health is beta.** It did not work when tried in that car and is still being tested.
+
+**Download:** [Cheetah 0.6.1 preview for Android 8 and newer](https://github.com/Marshmellow31/OpenSense/releases/tag/v0.6.1-dev).
 
 ## Screenshots
 
 Drawn by the app's own screen test on **29 December 2026** in demo mode, with a picture of the
 app's 3D car. No vehicle was connected for these pictures.
 
-| Car | Health | Climate | Media | Garage |
+| Car | Health (beta) | Climate | Media | Garage |
 | --- | --- | --- | --- | --- |
 | ![Range, a low tyre marked on the car, doors and temperature](docs/screenshots/2026-12-29/car.webp) | ![A see-through car with its engine, battery, fuel tank and brakes glowing](docs/screenshots/2026-12-29/health.webp) | ![Temperature dial, fan, air direction and airflow in the see-through cabin](docs/screenshots/2026-12-29/climate.webp) | ![Sources, station, playback and volume](docs/screenshots/2026-12-29/media.webp) | ![Fuel economy, reminders, parked place, papers and owner](docs/screenshots/2026-12-29/garage.webp) |
 
@@ -213,7 +217,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 .\gradlew.bat :core:test :app:lintDebug :bluetooth:lintDebug :app:assembleDebug
 ```
 
-If SDK licenses are requested, review and accept them using `sdkmanager.bat --licenses`. `ANDROID_HOME` can locate the SDK without checking in machine-specific `local.properties`. The debug APK is produced at `app/build/outputs/apk/debug/XUV 500-debug.apk`; it is a local development artifact, not a production release.
+If SDK licenses are requested, review and accept them using `sdkmanager.bat --licenses`. `ANDROID_HOME` can locate the SDK without checking in machine-specific `local.properties`. The debug APK is produced at `app/build/outputs/apk/debug/Cheetah-debug.apk`; it is a local development artifact, not a production release.
 
 Android Studio must support AGP 9.3.0 for IDE sync. Use the command-line build if
 your IDE version does not support the project's pinned plugin version.
@@ -224,7 +228,7 @@ On macOS/Linux, set `JAVA_HOME` and `ANDROID_HOME` to local installation paths a
 
 1. Install the APK. Turn USB debugging off afterwards: with it on, Android Auto can refuse to start (error 8).
 2. At home, choose **Look around first**, or switch on **Demo mode** in Settings.
-3. In the parked car, pair the phone as usual and open XUV. It connects by itself; otherwise press **Connect**.
+3. In the parked car, pair the phone as usual and open Cheetah. It connects by itself; otherwise press **Connect**.
 4. Check that readings match the car before relying on any control. If nothing arrives, use Settings → Connection → **Send a problem report**.
 
 Discovery results use generic device labels. A listed device or returned UUID does not prove BlueSense support. Do not read demo values as measurements of your car.

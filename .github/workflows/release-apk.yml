@@ -41,6 +41,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp "app/build/outputs/apk/debug/XUV 500-debug.apk" XUV-500-debug.apk
-          sha256sum XUV-500-debug.apk | tee XUV-500-debug.apk.sha256
-          gh release upload "$TAG" XUV-500-debug.apk XUV-500-debug.apk.sha256 --clobber --repo "$GITHUB_REPOSITORY"
+          cp app/build/outputs/apk/debug/Cheetah-debug.apk .
+          sha256sum Cheetah-debug.apk | tee Cheetah-debug.apk.sha256
+          gh release upload "$TAG" Cheetah-debug.apk Cheetah-debug.apk.sha256 --clobber --repo "$GITHUB_REPOSITORY"

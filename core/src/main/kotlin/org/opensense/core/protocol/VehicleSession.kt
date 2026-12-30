@@ -112,7 +112,8 @@ class VehicleSession(private val silence: Long = SILENCE_MILLIS, private val now
             p.size == 50 -> {
                 vehicle = vehicle.copy(tyres = listOf("Front left", "Front right", "Rear left", "Rear right", "Spare").mapIndexed { index, label ->
                     val offset = 1 + index * 10
-                    TyreReading(label, decimal(p, offset)?.toString(), decimal(p, offset + 5)?.toString())
+                    // A car without tyre sensors leaves other bytes in these places: a 2018 W7 "sent" 13625.49 degrees.
+                    TyreReading(label, decimal(p, offset)?.toString(), decimal(p, offset + 5)?.takeIf { it in -40.0..200.0 }?.toString())
                 })
             }
             p.size == 171 -> {

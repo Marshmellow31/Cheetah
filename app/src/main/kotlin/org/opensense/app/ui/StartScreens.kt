@@ -23,7 +23,7 @@ import org.opensense.core.session.VehicleLink
     var step by rememberSaveable { mutableIntStateOf(0) }; val nav = LocalNav.current
     fun next() { if (step < 2) step++ else { model.welcomeDone(); nav.replace("connect") } }
     val nearby = rememberAsk(*model.bluetooth.requiredPermissions()) { model.hub.lookForCar(); next() }; val notify = rememberAsk(*NOTIFY) { next() }; val place = rememberAsk(*LOCATION) { next() }
-    val (title, text, ask) = listOf(Triple("Find your car", "Nearby devices lets XUV see and join your car’s head unit. Nothing else is scanned.", nearby), Triple("Tell you things", "Notifications for tyres, range, reminders and SOS. You choose which.", notify),
+    val (title, text, ask) = listOf(Triple("Find your car", "Nearby devices lets Cheetah see and join your car’s head unit. Nothing else is scanned.", nearby), Triple("Tell you things", "Notifications for tyres, range, reminders and SOS. You choose which.", notify),
         Triple("Know where you parked", "Location is used for trips, your parked place and SOS. It stays on this phone.", place))[step]
     Page(back = false, panel = 400.dp) {
         CarGap(260.dp)
@@ -42,7 +42,7 @@ import org.opensense.core.session.VehicleLink
     val link = car.link; val done = car.phase == Phase.LIVE; val trying = link.link == VehicleLink.CONNECTING; val active = link.link == VehicleLink.ACTIVE && !car.demo
     val failed = link.link == VehicleLink.FAILED || trying && link.message.contains("Trying again")
     var choose by remember { mutableStateOf(false) }
-    val connect = rememberAsk(*model.bluetooth.requiredPermissions()) { ok -> if (!ok) model.said.tryEmit("Allow Nearby devices so XUV can find your car.") else if (!model.connectBest()) choose = true }
+    val connect = rememberAsk(*model.bluetooth.requiredPermissions()) { ok -> if (!ok) model.said.tryEmit("Allow Nearby devices so Cheetah can find your car.") else if (!model.connectBest()) choose = true }
     LaunchedEffect(choose) { if (choose) nav.go("link:choose") }
     val stage = when { done -> 3; active -> 2; link.link == VehicleLink.WAITING -> 1; else -> 0 }
     Page("", panel = 400.dp) {
@@ -51,7 +51,7 @@ import org.opensense.core.session.VehicleLink
         Column(Modifier.padding(horizontal = 28.dp).padding(bottom = if (flat) 0.dp else 20.dp), Arrangement.spacedBy(if (flat) 14.dp else 16.dp)) {
             Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
                 Big(when { done -> "Connected"; failed -> "No answer yet"; active || trying || stage > 0 -> "Connecting…"; else -> "Start the car" }, 34, align = TextAlign.Center)
-                Txt(when { done -> "From now on this happens by itself."; failed -> link.message; active -> "The head unit is there. Waiting for the first readings."; trying || stage > 0 -> "XUV is talking to the head unit."; else -> "XUV joins as soon as the head unit is on." }, color = C.muted, line = 1.45f, align = TextAlign.Center)
+                Txt(when { done -> "From now on this happens by itself."; failed -> link.message; active -> "The head unit is there. Waiting for the first readings."; trying || stage > 0 -> "Cheetah is talking to the head unit."; else -> "Cheetah joins as soon as the head unit is on." }, color = C.muted, line = 1.45f, align = TextAlign.Center)
             }
             val took = listOf(steps.bluetooth, steps.headUnit, steps.readings)
             if (flat) Row { listOf("Bluetooth", "Head unit", "Readings").forEachIndexed { i, name -> val ok = i < stage; val stuck = failed && i == stage; val color = if (stuck) C.amber else if (ok) C.ink else C.muted

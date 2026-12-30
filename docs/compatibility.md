@@ -1,8 +1,9 @@
 # Compatibility and feature matrix
 
-One car is confirmed: the owner's 2018 XUV500 W7. On 29 December 2026 XUV connected to it and
-range, economy, doors, climate, media and EcoSense readings arrived. Which controls act on the
-car has not been written down one by one yet. Every other car is unconfirmed.
+One car is confirmed: the owner's 2018 XUV500 W7. On 29 December 2026 Cheetah connected to it and
+range, economy, doors, climate, media and EcoSense readings arrived. The day
+after, playback, volume, source, temperature, fan, AC and third-row AC were filmed working from the
+phone. Car health did not work there. Every other car is unconfirmed.
 
 ## Which XUV500 has what
 
@@ -27,7 +28,7 @@ reports for the rest. "?" means no source says so for certain.
 | BS6 W7 / W9 / W11 (O) | Yes | Yes | From W9 | Manual on W7 and W9; W11 (O) ? | ? |
 
 The app store text asks for infotainment software 7.0.0 or newer, and 9.0.0 for EcoSense. The
-first generation (2011 to 2014) used a different, older app and is not supported by XUV.
+first generation (2011 to 2014) used a different, older app and is not supported by Cheetah.
 
 ## Evidence for each feature
 

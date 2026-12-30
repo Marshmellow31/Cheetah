@@ -1,10 +1,10 @@
-// Free-tier collector for opt-in, codes-only XUV connection reports.
+// Free-tier collector for opt-in, codes-only Cheetah connection reports.
 const CODES = new Set(["DEMO_STARTED","DEMO_STOPPED","SAMPLE_ACCEPTED","FRAME_REJECTED","RECONNECTING","STREAM_FAILED","PERMISSION_DENIED","DISCOVERY_STARTED","DISCOVERY_STOPPED","SERVICES_OBSERVED","ADAPTER_UNAVAILABLE","VEHICLE_SOCKET_CONNECTED","VEHICLE_MESSAGE_SENT","VEHICLE_SESSION_FAILED","VEHICLE_FALLBACK_SOCKET","VEHICLE_SESSION_READY","VEHICLE_RETRY_SCHEDULED"]);
 const short = (v, n) => String(v ?? "").slice(0, n);
 
 export default {
   async fetch(request, env) {
-    if (request.method !== "POST") return new Response("XUV log collector", { status: 405 });
+    if (request.method !== "POST") return new Response("Cheetah log collector", { status: 405 });
     const text = await request.text();
     if (text.length > 8192) return new Response("too large", { status: 413 });
     let body;

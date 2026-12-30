@@ -150,9 +150,9 @@ crash message either.
 is 158 bytes long. The screen reads from it the gear and suggested gear, engine speed and
 temperature, oil pressure, battery voltage, brake pedal, fluid and wear, clutch, accelerator,
 warning lamps, ESC, ABS and hill functions, seat belts, airbag lamp, fuel level, water in fuel,
-air filter, odometer and parts of the vehicle number. It only reads. **XUV asks for it since 0.6.0 (Car → Health), every
+air filter, odometer and parts of the vehicle number. It only reads. **Cheetah asks for it since 0.6.0 (Car → Health), every
 10 seconds, or faster while one of its screens is open. No car has answered yet.** The answer has
-no units and no list of fault codes, so XUV shows a meaning only after the owner compared it with
+no units and no list of fault codes, so Cheetah shows a meaning only after the owner compared it with
 the dashboard. The bytes of the vehicle number are skipped: never decoded, shown or logged.
 
 Byte positions in the unpacked answer (first byte 0, which is `3c`; the byte before each value is skipped;
@@ -179,7 +179,7 @@ the original prints every value as a plain number, so units and which code means
 | 155-157 | odometer | | | | |
 
 After the car confirms rear AC, the original asks the user to switch on the rear blower, which
-has its own knob. XUV says the same.
+has its own knob. Cheetah says the same.
 
 ## Evidence anchors and coverage
 

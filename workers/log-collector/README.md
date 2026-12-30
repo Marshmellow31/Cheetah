@@ -1,4 +1,4 @@
-# XUV log collector (free tier)
+# Cheetah log collector (free tier)
 
 Cloudflare Worker + D1. Receives opt-in, codes-only connection reports.
 

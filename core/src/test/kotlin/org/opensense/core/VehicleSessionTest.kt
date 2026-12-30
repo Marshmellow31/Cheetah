@@ -94,6 +94,9 @@ class VehicleSessionTest {
         assertEquals("32.5", session.vehicle.tyres?.first()?.pressure)
         assertEquals(listOf("Front left", "Front right", "Rear left", "Rear right", "Spare"), session.vehicle.tyres?.map { it.position })
         assertNull(session.vehicle.tyres?.last()?.pressure)
+        assertEquals("32.5", session.vehicle.tyres?.first()?.temperature)
+        tyres[7] = 53; tyres[8] = 57; tyres[10] = 49; session.receive(newerIncoming(15, *tyres))
+        assertNull(session.vehicle.tyres?.first()?.temperature, "13625.49 degrees, as a car without sensors sends it")
         assertNull(session.celsius)
         now = 21000; assertNull(session.current().tyres)
     }

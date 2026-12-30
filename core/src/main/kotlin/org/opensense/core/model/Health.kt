@@ -11,7 +11,7 @@ enum class HealthPart { ENGINE, BATTERY, FUEL, FILTER, BRAKES }
 
 /**
  * The readings of the original app's hidden test screen. [at] is the first byte in the unpacked answer, [bytes] how many.
- * Bytes 25 to 45 hold the vehicle number. They are left out here on purpose, so nothing in XUV can read them.
+ * Bytes 25 to 45 hold the vehicle number. They are left out here on purpose, so nothing in Cheetah can read them.
  */
 enum class HealthItem(val label: String, val group: HealthGroup, val kind: HealthKind, internal val at: Int, internal val bytes: Int = 1) {
     RPM("Engine speed", HealthGroup.ENGINE, HealthKind.NUMBER, 10, 2), TEMPERATURE("Temperature", HealthGroup.ENGINE, HealthKind.NUMBER, 6),
@@ -135,6 +135,6 @@ class HealthView(val live: LiveHealth, val normal: HealthNormal) {
 
 /** Where the feature stands for this car. [answered] is null until it has been asked. */
 data class HealthSetup(val answered: Boolean? = null, val normal: HealthNormal? = null, val on: Boolean = true) {
-    /** XUV asks the car by itself only after everything was compared. */
+    /** Cheetah asks the car by itself only after everything was compared. */
     val watching: Boolean get() = on && normal != null
 }

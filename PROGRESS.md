@@ -1,5 +1,23 @@
 # OpenSense progress
 
+## 30 December 2026 — 0.6.1 Cheetah, and Car health marked as beta
+
+The app is now called **Cheetah** and has its own icon, painted by `docs/logo/paint.py` without any
+photo. It keeps its package name, so it installs over XUV 0.6.0 and nothing is lost.
+
+The owner tried Car health in the 2018 W7 and reported that it does not work. The cause is not
+known yet: whether the car stayed silent or answered with something unexpected was not recorded.
+The Car health pages and its rows in Settings now say "Beta".
+
+**Controls confirmed.** The owner filmed the app and the car side by side: pause and play, volume,
+changing between Bluetooth and radio, temperature, fan, AC and rear AC all showed on the car's own
+screen or button lights. Range, economy, doors, lamps and the song title matched as well.
+
+- Fixed: the Tyres screen of a car without sensors showed 13625.49 °C. Impossible values are hidden.
+- Known: a large fan change can say "the car hasn't confirmed it" while the car still steps up.
+
+**Verified:** 177 JVM tests and lint without errors; the longer name was checked in every window size.
+
 ## 29 December 2026 — 0.6.0 Car health
 
 Built on the test screen that nothing opens in the original app: engine speed and temperature,

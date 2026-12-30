@@ -54,14 +54,14 @@ jobs:
       - name: Check the signature
         run: |
           # The name stays the same in every release, so the download link never changes.
-          cp app/build/outputs/apk/release/*-release.apk XUV.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs XUV.apk | tee signer.txt
+          cp app/build/outputs/apk/release/*-release.apk Cheetah.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs Cheetah.apk | tee signer.txt
           if grep -q 'CN=Android Debug' signer.txt; then echo '::error::Signed with the test key.'; exit 1; fi
-          sha256sum XUV.apk > XUV.apk.sha256
+          sha256sum Cheetah.apk > Cheetah.apk.sha256
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" XUV.apk XUV.apk.sha256 --verify-tag --title "XUV ${GITHUB_REF_NAME#v}" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" Cheetah.apk Cheetah.apk.sha256 --verify-tag --title "Cheetah ${GITHUB_REF_NAME#v}" --generate-notes
       - name: Remove the key
         if: always()
         run: rm -f "$RUNNER_TEMP/xuv.jks"

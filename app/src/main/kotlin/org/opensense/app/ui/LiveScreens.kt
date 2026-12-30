@@ -223,7 +223,7 @@ private fun economy(v: LiveVehicle) = v.economy?.let { "$it km/l" } ?: "—"
         car.noTyreSensors -> append("Your variant was built without tyre sensors, so the car cannot send pressures. Check them by hand once a month.")
         car.v.tyreAlerts != null -> append("The car reports no tyre problem, but has sent no pressures. Cars without tyre sensors say the same.")
         car.near -> append("No tyre readings yet. The car sends them once you have driven a little.")
-        else -> append("Tyre readings appear here after your first drive with XUV.")
+        else -> append("Tyre readings appear here after your first drive with Cheetah.")
     }
 }
 
@@ -234,7 +234,7 @@ private fun economy(v: LiveVehicle) = v.economy?.let { "$it km/l" } ?: "—"
     CarGap(260.dp)
     Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp), Arrangement.spacedBy(8.dp)) {
         Big(first?.title ?: if (car.near) "Nothing needs\nyour attention" else if (car.phase == Phase.WAITING) "Waiting for\nyour car" else "Nothing was wrong\nwhen last seen", if (room.flat) 28 else if (room.beside) 34 else 38, line = 1.1f)
-        Txt(first?.let { it.detail + "." } ?: if (car.near) "XUV keeps watching while your car is connected." else "Warnings arrive when your car is connected.", Modifier.padding(bottom = 8.dp), color = C.muted, line = 1.45f)
+        Txt(first?.let { it.detail + "." } ?: if (car.near) "Cheetah keeps watching while your car is connected." else "Warnings arrive when your car is connected.", Modifier.padding(bottom = 8.dp), color = C.muted, line = 1.45f)
         if (first != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val (label, to) = when (first.kind) { AlertKind.TYRE -> "See tyres" to "tyres"; AlertKind.DOOR, AlertKind.LIGHTS -> "See doors" to "doors"; AlertKind.SERVICE -> "Set a reminder" to "reminderadd"; AlertKind.RANGE -> "Petrol nearby" to "find"; AlertKind.SPEED -> "Drive view" to "drive"; AlertKind.HEALTH -> "What to do" to "healthproblem:${first.key}" }
             Btn(label, Modifier.weight(1f)) { nav.go(to) }

@@ -1,6 +1,6 @@
-# XUV app map
+# Cheetah app map
 
-The plan for the next XUV app. The mockups and the native build both follow this page.
+The plan for the next Cheetah app. The mockups and the native build both follow this page.
 Written 29 December 2026. What exists today is described in [architecture.md](architecture.md).
 
 **Built in 0.5.0 (29 December 2026):** stages 1 to 3 below, and from stage 4 the widget, tiles
@@ -96,7 +96,7 @@ Four tabs: **Car, Cabin, Trips, Garage**. SOS and Settings sit at the top of eve
 | 30 | Connection details | Attempts, events, picking a device | Hidden |
 | 31 | Car health | Asks the car once, then its state and ten lamps | Turns clear; engine, battery, tank, filter and brakes glow |
 | 32 | Engine, battery, brakes, fuel | One value, its normal range, related readings | Flies to the part |
-| 33 | All readings, compare once, health alerts | Raw numbers, teaching XUV what is normal, switches | Hidden on phones |
+| 33 | All readings, compare once, health alerts | Raw numbers, teaching Cheetah what is normal, switches | Hidden on phones |
 | 34 | Health problem | What is wrong and what to do now | The part glows amber or red |
 
 Every live screen has the same five states: **not connected, connecting, live, live but this
@@ -227,12 +227,12 @@ preview: apply, link a Google Play app, upload it, and add testers by Gmail addr
 the functions can be tested on your own phone over USB, but Gemini will not answer with them.
 
 **Works without Google's approval:** a home-screen widget, a quick-settings tile for SOS and
-AC, and app shortcuts. While the car plays radio, USB or CD, XUV also appears as the media
+AC, and app shortcuts. While the car plays radio, USB or CD, Cheetah also appears as the media
 player, so the lock-screen buttons control the car. (The media player part is planned, not built yet.)
 
 ## 10. Android Auto
 
-XUV can have its own Android Auto screen in the "connected devices" (IoT) category: status,
+Cheetah can have its own Android Auto screen in the "connected devices" (IoT) category: status,
 climate and warnings, drawn with Google's own layouts. The 3D car cannot appear there. Android
 Auto's "Unknown sources" switch does not cover this kind of app, so on a real car it must come
 from Google Play, where a private test release is enough.

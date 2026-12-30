@@ -63,7 +63,7 @@ import org.robolectric.android.controller.ServiceController
 
     // ---- Car health ----
     private fun first() { open(phone); model.hub.changeHealth { org.opensense.core.model.HealthSetup() }; settle() }
-    @Test fun healthIsAskedComparedAndSaved() { first(); assertTrue(shows("Set up")); tap("Set up"); assertTrue(shows("Can your car")); shoot("health-ask"); compose.onAllNodes(hasClickAction() and hasText("Ask the car"))[0].performClick(); settle(600); assertTrue(shows("Asking your car")); shoot("health-asking"); settle(3_000); settle()
+    @Test fun healthIsAskedComparedAndSaved() { first(); assertTrue(shows("Set up")); tap("Set up"); assertTrue(shows("Can your car") && shows("Beta")); shoot("health-ask"); compose.onAllNodes(hasClickAction() and hasText("Ask the car"))[0].performClick(); settle(600); assertTrue(shows("Asking your car")); shoot("health-asking"); settle(3_000); settle()
         assertTrue(shows("It answered")); shoot("health-compare"); assertTrue(shows("5 left to compare")); compose.onNode(hasClickAction() and hasText("Save as normal")).assertIsNotEnabled()
         assertTrue(shows("Over half")); tap("Fuel Different"); assertTrue("another meaning is offered", shows("Nearly full")); tap("Fuel Same"); tap("Engine speed Same"); tap("Temperature Same"); repeat(4) { if (!shows("1 left")) tap("Odometer Different") }; assertTrue(shows("1 left")); tap("Dashboard No"); assertTrue(shows("Fix the lit lamp")); compose.onNode(hasClickAction() and hasText("Save as normal")).assertIsNotEnabled()
         tap("Dashboard Yes"); assertTrue(shows("What did not match stays hidden")); shoot("health-compared"); tap("Save as normal"); assertTrue(shows("No fault found") && shows("1 lamp is not known")); shoot("health-saved")

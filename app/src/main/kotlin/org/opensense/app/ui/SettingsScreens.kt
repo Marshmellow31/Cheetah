@@ -50,10 +50,10 @@ import kotlin.math.roundToInt
             Column { Line(); LinkRow("Back up and restore", height = high) { nav.go("backup") } }
             Column { Line(); LinkRow("Gemini and Android Auto", "Not yet", high) { about = true } }
             Column { Line(); LinkRow("Mahindra’s website", height = high) { context.tryStart(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.mahindra.com/"))) } }
-            Txt("XUV $version. Made independently of Mahindra.", Modifier.padding(top = 10.dp), 14, color = C.muted)
+            Txt("Cheetah $version. Made independently of Mahindra.", Modifier.padding(top = 10.dp), 14, color = C.muted)
         }
     }
-    if (about) AlertDialog({ about = false }, { TextButton({ about = false }) { Txt("Close", weight = Bold, color = C.ice) } }, containerColor = C.card, title = { Txt("Gemini and Android Auto", size = 20, weight = Bold) }, text = { Txt("Both only work with apps installed from Google Play, at least from a private test track. XUV is installed from a file for now, so neither can see it yet.", color = C.muted, line = 1.45f) })
+    if (about) AlertDialog({ about = false }, { TextButton({ about = false }) { Txt("Close", weight = Bold, color = C.ice) } }, containerColor = C.card, title = { Txt("Gemini and Android Auto", size = 20, weight = Bold) }, text = { Txt("Both only work with apps installed from Google Play, at least from a private test track. Cheetah is installed from a file for now, so neither can see it yet.", color = C.muted, line = 1.45f) })
 }
 
 @OptIn(ExperimentalMaterial3Api::class) @Composable private fun Limit(title: String, words: String, unit: String, value: Int, on: Boolean, range: IntRange, step: Int, change: (Int) -> Unit, flip: (Boolean) -> Unit) { var now by remember(value) { mutableFloatStateOf(value.toFloat()) }
@@ -73,7 +73,7 @@ import kotlin.math.roundToInt
             Column { Line(); Limit("Speed", "Above", "km/h", w.speedLimitKmh, w.speed, 40..120, 10, { save { copy(speedLimitKmh = it) } }) { save { copy(speed = it) } } }
             listOf<Triple<String, Boolean, WarningPreferences.(Boolean) -> WarningPreferences>>(Triple("Door or lights left on", w.doors) { copy(doors = it) }, Triple("Service due", w.service) { copy(service = it) }, Triple("Trip finished", w.trips) { copy(trips = it) }, Triple("Parked place saved", w.parked) { copy(parked = it) }, Triple("“Filled up?”", w.fillUp) { copy(fillUp = it) }, Triple("Reminders", w.reminders) { copy(reminders = it) }, Triple("Could not connect", w.connection) { copy(connection = it) })
                 .forEach { (name, on, set) -> Column { Line(); ToggleRow(name, on, height = 47.dp) { v -> save { set(v) } } } }
-            Column { Line(); LinkRow("Car health", height = 47.dp) { nav.go("healthalerts") } }
+            Column { Line(); LinkRow("Car health (beta)", height = 47.dp) { nav.go("healthalerts") } }
         }
         if (!LocalRoom.current.flat && allowed) Txt("While you drive, only tyres, open doors, your speed limit and SOS make a sound.", Modifier.padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 16.dp), 14, color = C.muted, line = 1.35f)
     }
@@ -81,7 +81,7 @@ import kotlin.math.roundToInt
 
 @Composable internal fun ConnectionScreen(model: OpenSenseViewModel) { val nav = LocalNav.current; val car = LocalCar.current; val link by model.connection.state.collectAsStateWithLifecycle(); val steps by model.hub.steps.collectAsStateWithLifecycle(); val lines by model.history.lines.collectAsStateWithLifecycle(); val context = LocalContext.current; val on = link.link == VehicleLink.ACTIVE
     var units by remember { mutableStateOf(false) }; var choosing by remember { mutableStateOf(nav.detail == "choose") }; val total = listOfNotNull(steps.bluetooth, steps.headUnit, steps.readings).sum()
-    val choose = rememberAsk(*model.bluetooth.requiredPermissions()) { if (it) { model.connection.refreshPaired(); choosing = true } else model.said.tryEmit("Allow Nearby devices so XUV can find your car.") }
+    val choose = rememberAsk(*model.bluetooth.requiredPermissions()) { if (it) { model.connection.refreshPaired(); choosing = true } else model.said.tryEmit("Allow Nearby devices so Cheetah can find your car.") }
     LaunchedEffect(Unit) { if (choosing) choose() }
     Page("Connection", panel = 420.dp) {
         val flat = LocalRoom.current.flat; val high = if (flat) 50.dp else 56.dp
@@ -94,10 +94,10 @@ import kotlin.math.roundToInt
             Row { Txt("Last ${lines.size} attempts", Modifier.weight(1f), 14, color = C.muted); Txt("$worked worked", size = 14, color = C.muted) }
             Row(Modifier.fillMaxWidth().height(36.dp).clearAndSetSemantics { contentDescription = "${lines.size} attempts, $worked worked" }, Arrangement.spacedBy(3.dp), Alignment.Bottom) { tries.forEach { ok -> Box(Modifier.weight(1f).height(if (ok) 36.dp else 12.dp).background(if (ok) C.faint else C.amber, RoundedCornerShape(3.dp))) } } }
             Column { Line(); ToggleRow("Connect by itself", model.autoConnect, "When your phone joins the car", height = high) { model.autoConnect = it } }
-            Column { Line(); if (car.setup.normal != null) ToggleRow("Car health", car.setup.on, "Asks your car for its own test readings", height = high) { v -> model.hub.changeHealth { it.copy(on = v) } } else LinkRow("Car health", when (car.setup.answered) { null -> "Set up"; true -> "Compare once"; false -> "Did not answer" }, high) { nav.go("health") } }
+            Column { Line(); if (car.setup.normal != null) ToggleRow("Car health (beta)", car.setup.on, "Asks your car for its own test readings", height = high) { v -> model.hub.changeHealth { it.copy(on = v) } } else LinkRow("Car health (beta)", when (car.setup.answered) { null -> "Set up"; true -> "Compare once"; false -> "Did not answer" }, high) { nav.go("health") } }
             if (link.received > 0) Column { Line(); Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Txt("Messages", size = 17); Txt("%,d, %s damaged".format(link.received, if (link.rejected == 0) "none" else "${link.rejected}"), color = C.muted) } }
             if (car.near) Column { Line(); LinkRow("Units on the car’s displays", if (car.link.celsius == false) "US" else "Metric", high) { units = true } }
-            if (DiagnosticReporter.configured) Column { Line(); ToggleRow("Help improve XUV", model.shareDiagnostics, "Sends event codes and timing after each connection. Never names, addresses or places.", height = high) { model.shareDiagnostics = it } }
+            if (DiagnosticReporter.configured) Column { Line(); ToggleRow("Help improve Cheetah", model.shareDiagnostics, "Sends event codes and timing after each connection. Never names, addresses or places.", height = high) { model.shareDiagnostics = it } }
             Column { Line(); LinkRow("Send a problem report", "", high) { context.shareText("Send the report", report(model, context.version(), link.received, link.rejected)) }; Txt("It holds no names, addresses or message contents.", size = 14, color = C.muted) }
         }
         Row(Modifier.padding(horizontal = 24.dp).padding(top = 8.dp, bottom = if (flat) 12.dp else 20.dp), Arrangement.spacedBy(10.dp)) { if (link.inProgress) Btn("Disconnect", Modifier.weight(1f), Kind.SOFT, height = 52.dp) { model.hub.disconnect() } else Btn("Connect", Modifier.weight(1f), icon = Ic.BT, height = 52.dp) { nav.go("connect") }; Btn("Other device", Modifier.weight(1f), Kind.SOFT, height = 52.dp, onClick = choose) }
@@ -106,7 +106,7 @@ import kotlin.math.roundToInt
     if (choosing) Devices(model) { choosing = false }
 }
 private fun android.content.Context.version() = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
-private fun report(model: OpenSenseViewModel, version: String, received: Int, rejected: Int) = buildString { appendLine("XUV $version connection report"); appendLine("Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MODEL}"); appendLine("received=$received rejected=$rejected"); model.history.lines.value.takeLast(15).forEach(::appendLine); model.log.events.value.takeLast(40).forEach { appendLine("${it.timeMillis.clock()} ${it.code.name.lowercase()}") } }
+private fun report(model: OpenSenseViewModel, version: String, received: Int, rejected: Int) = buildString { appendLine("Cheetah $version connection report"); appendLine("Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MODEL}"); appendLine("received=$received rejected=$rejected"); model.history.lines.value.takeLast(15).forEach(::appendLine); model.log.events.value.takeLast(40).forEach { appendLine("${it.timeMillis.clock()} ${it.code.name.lowercase()}") } }
 @Composable private fun Devices(model: OpenSenseViewModel, close: () -> Unit) { val nav = LocalNav.current; val context = LocalContext.current; val paired by model.connection.devices.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { model.connection.refreshPaired() }
     AlertDialog(close, { TextButton({ close(); context.tryStart(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }) { Txt("Pair a new one", weight = Bold, color = C.ice) } }, dismissButton = { TextButton(close) { Txt("Close", weight = Bold, color = C.muted) } }, containerColor = C.card, title = { Txt("Which one is your car?", size = 20, weight = Bold) },
@@ -121,13 +121,13 @@ private fun report(model: OpenSenseViewModel, version: String, received: Int, re
     Page("Back up and restore", panel = 420.dp) {
         Flow {
             Column(Modifier.padding(bottom = 18.dp), Arrangement.spacedBy(10.dp)) { Big("${count(data.fuel.size, "fill-up")},\n${count(data.trips.size, "trip")}, ${count(data.reminders.size, "reminder")}", 32, line = 1.15f); Txt("A backup holds everything: your details, SOS contacts and routes. Keep the file private. Papers stay on this phone and are not part of it.", color = C.muted, line = 1.45f) }
-            Btn("Make a backup", Modifier.fillMaxWidth().padding(bottom = 10.dp)) { runCatching { backup.launch("XUV-backup-$day.json") } }
+            Btn("Make a backup", Modifier.fillMaxWidth().padding(bottom = 10.dp)) { runCatching { backup.launch("Cheetah-backup-$day.json") } }
             Btn("Restore from a backup", Modifier.fillMaxWidth().padding(bottom = 10.dp), Kind.SOFT) { runCatching { open.launch(arrayOf("application/json", "text/*", "application/octet-stream")) } }
-            Column { LinkRow("Records for sharing", "No personal details", 56.dp) { runCatching { records.launch("XUV-records-$day.json") } }; Line() }
+            Column { LinkRow("Records for sharing", "No personal details", 56.dp) { runCatching { records.launch("Cheetah-records-$day.json") } }; Line() }
             LinkRow("Delete everything", height = 56.dp) { wipe = true }
             Txt("Nothing is uploaded. You choose where the file goes.", Modifier.padding(top = 8.dp), 14, color = C.muted, line = 1.4f)
         }
     }
-    found?.let { text -> Confirm("Replace what is here?", "Everything on this phone is replaced by the backup, except your papers.", "Replace", { found = null }) { val old = data.reminders; scope.launch { if (model.garage.restore(text)) { old.forEach { ReminderScheduler.cancel(context, it.id) }; model.garage.snapshot().reminders.forEach { ReminderScheduler.schedule(context, it) }; model.said.tryEmit("Your backup is back") } else model.said.tryEmit("That file is not an XUV backup.") } } }
+    found?.let { text -> Confirm("Replace what is here?", "Everything on this phone is replaced by the backup, except your papers.", "Replace", { found = null }) { val old = data.reminders; scope.launch { if (model.garage.restore(text)) { old.forEach { ReminderScheduler.cancel(context, it.id) }; model.garage.snapshot().reminders.forEach { ReminderScheduler.schedule(context, it) }; model.said.tryEmit("Your backup is back") } else model.said.tryEmit("That file is not a Cheetah backup.") } } }
     if (wipe) Confirm("Delete everything?", "Fill-ups, trips, reminders, contacts, details and the last readings go from this phone. This cannot be undone.", "Delete everything", { wipe = false }) { model.save({ org.opensense.core.garage.GarageData() }) { data.reminders.forEach { ReminderScheduler.cancel(context, it.id) }; data.documents.map { it.uri }.distinct().forEach { runCatching { context.contentResolver.releasePersistableUriPermission(android.net.Uri.parse(it), Intent.FLAG_GRANT_READ_URI_PERMISSION) } }; model.memory.forget(); model.said.tryEmit("Everything is deleted") } }
 }

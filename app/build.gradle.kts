@@ -1,5 +1,5 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.plugin.compose") }
-base.archivesName.set("XUV 500")
+base.archivesName.set("Cheetah")
 android {
     namespace = "org.opensense.app"
     compileSdk = 37
@@ -7,8 +7,8 @@ android {
         applicationId = "org.opensense.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 8
-        versionName = "0.6.0"
+        versionCode = 9
+        versionName = "0.6.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // The release key never lives in the repository. Its place and passwords come from the environment or from ~/.gradle/gradle.properties.

@@ -136,7 +136,7 @@ class DrawingTest : OnScreen() {
     @Test fun drawSideways() = draw(1)
     @Test fun drawTablet() = draw(2)
     @Test fun drawTabletSideways() = draw(3)
-    @Test fun drawBoxes() = listOf(phone to "phone", layouts[1].second to "land").forEach { (size, name) -> close(); open(size); go("reminderadd"); listOf("a week", "no distance,", "29").forEach { t -> compose.onAllNodes(hasClickAction() and hasText(t, substring = true))[0].performClick(); settle(); shoot("$name-box-${t.take(5).trim(',', ' ')}"); go("reminderadd") } }
+    @Test fun drawBoxes() = listOf(phone to "phone", layouts[1].second to "land").forEach { (size, name) -> close(); open(size); go("reminderadd"); listOf("a week", "no distance,", java.time.LocalDate.now().plusMonths(3).dayOfMonth.toString()).forEach { t -> compose.onAllNodes(hasClickAction() and hasText(t, substring = true))[0].performClick(); settle(); shoot("$name-box-${t.take(5).trim(',', ' ')}"); go("reminderadd") } }
     @Test fun drawLight() { open(phone, look = Look.LIGHT); listOf("car", "climate", "media", "garage", "tyres", "sos").forEach { go(it); shoot("light-${it}") } }
     @Test fun drawEmpty() { open(phone, demo = false, filled = false); routes.forEach { go(it); shoot("empty-${it.substringBefore(':')}") } }
     protected fun draw(index: Int) { val (name, size) = layouts[index]; open(size); routes.forEach { go(it); shoot("$name-${it.replace(':', '-')}") } }

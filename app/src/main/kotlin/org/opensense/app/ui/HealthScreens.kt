@@ -3,6 +3,7 @@ package org.opensense.app.ui
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -46,7 +47,9 @@ private val LAMPS = listOf(Lamp("Engine", Ic.ENGINE, HealthItem.ENGINE_LAMP), La
 /** What the Car screen says about it, in a word. */
 @Composable internal fun healthText(car: CarNow): Pair<String, Color> { val found = car.alerts.filter { it.kind == AlertKind.HEALTH }
     return when { car.setup.normal == null -> "Set up" to if (car.near) C.ice else C.muted; car.health == null -> "—" to C.muted; found.any { it.key == "health-hot" } -> "Too hot" to C.red; found.any { it.stop } -> "Stop" to C.red; found.isNotEmpty() -> "Check" to C.amber; else -> "Fine" to C.ink } }
-@Composable private fun Live() { val car = LocalCar.current; val on = car.health != null; Row(Modifier.padding(end = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Box(Modifier.size(7.dp).background(if (on) C.ice else C.faint, CircleShape)); Txt(if (car.demo) "Demo" else if (on) "Live" else "Waiting", size = 14, color = C.muted) } }
+/** Stands on the pages of Car health that show readings, until it has worked in real cars. */
+@Composable private fun Beta() = Box(Modifier.border(1.dp, C.faint, CircleShape).padding(horizontal = 9.dp, vertical = 3.dp)) { Txt("Beta", size = 13, weight = Medium, color = C.muted, max = 1) }
+@Composable private fun Live() { val car = LocalCar.current; val on = car.health != null; Row(Modifier.padding(end = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Beta(); Spacer(Modifier.width(2.dp)); Box(Modifier.size(7.dp).background(if (on) C.ice else C.faint, CircleShape)); Txt(if (car.demo) "Demo" else if (on) "Live" else "Waiting", size = 14, color = C.muted) } }
 @Composable private fun Title(text: String, color: Color = C.ink) { val room = LocalRoom.current; Big(text, if (room.flat) 30 else 38, color = color, line = 1.1f) }
 @Composable private fun Words(text: String, size: Int = 16, color: Color = C.muted) = Txt(text, size = size, color = color, line = 1.45f)
 /** Everything under the car, at the bottom of an upright page and in the middle of a panel. */
@@ -62,14 +65,14 @@ private val LAMPS = listOf(Lamp("Engine", Ic.ENGINE, HealthItem.ENGINE_LAMP), La
     LaunchedEffect(car.link.health) { if (asked && car.link.health == HealthAsk.ANSWERED && car.setup.normal == null) { asked = false; nav.go("healthcheck") } }
     if (car.setup.watching) HealthNow(car) else HealthFirst(model, car) { if (model.hub.askHealth()) asked = true } }
 @Composable private fun HealthFirst(model: OpenSenseViewModel, car: CarNow, ask: () -> Unit) { val nav = LocalNav.current; val flat = LocalRoom.current.flat; val state = car.link.health; val ready = car.demo || car.link.link == VehicleLink.ACTIVE
-    Page("Car health") { Foot { when {
+    Page("Car health", right = { Box(Modifier.padding(end = 10.dp)) { Beta() } }) { Foot { when {
         state == HealthAsk.ASKING -> { Title("Asking your car…"); Words("This takes a few seconds."); Waiting(); Btn("Stop", Modifier.fillMaxWidth(), Kind.SOFT) { model.hub.stopAskingHealth() } }
-        state == HealthAsk.SILENT -> { Title("Your car did\nnot answer"); Words("Its head unit may not share these readings. Everything else in XUV works as before, and Health leaves your Car screen.")
+        state == HealthAsk.SILENT -> { Title("Your car did\nnot answer"); Words("Its head unit may not share these readings. Everything else in Cheetah works as before, and Health leaves your Car screen.")
             Pair2({ m -> Btn("Ask again", m, onClick = ask) }, { m -> Btn("Done", m, Kind.SOFT) { nav.go("car") } }); Words("You can try again any time from Settings, Connection.", 14) }
-        car.setup.normal != null -> { Title("Car health is off"); Words("XUV is not asking your car for these readings."); Btn("Turn it on", Modifier.fillMaxWidth()) { model.hub.changeHealth { it.copy(on = true) } } }
-        state == HealthAsk.ANSWERED -> { Title("Your car answered"); Words("Compare a few readings with the dashboard once. Then XUV knows what is normal for your car."); Btn("Compare now", Modifier.fillMaxWidth()) { nav.go("healthcheck") } }
-        else -> { Title("Can your car\ntell you more?"); Words(if (flat) "Engine, battery, fluids and warning lamps. Not every car answers." else "Gear, engine temperature, battery, fluids and warning lamps. The original app has a hidden screen for this, but not every car may answer.")
-            Column { listOf(Ic.KEY to "Park and switch the engine on", Ic.SHIELD to "XUV only reads, it changes nothing").forEach { (icon, text) -> if (icon == Ic.KEY) Line(); Row(Modifier.heightIn(min = if (flat) 38.dp else 46.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Glyph(icon, 22.dp, C.muted); Txt(text) } } }
+        car.setup.normal != null -> { Title("Car health is off"); Words("Cheetah is not asking your car for these readings."); Btn("Turn it on", Modifier.fillMaxWidth()) { model.hub.changeHealth { it.copy(on = true) } } }
+        state == HealthAsk.ANSWERED -> { Title("Your car answered"); Words("Compare a few readings with the dashboard once. Then Cheetah knows what is normal for your car."); Btn("Compare now", Modifier.fillMaxWidth()) { nav.go("healthcheck") } }
+        else -> { Title("Can your car\ntell you more?"); Words(if (flat) "Engine, battery, fluids and warning lamps. Still being tested, so it may not work in your car." else "Gear, engine temperature, battery, fluids and warning lamps. This is still being tested, so it may not work in your car yet.")
+            Column { listOf(Ic.KEY to "Park and switch the engine on", Ic.SHIELD to "Cheetah only reads, it changes nothing").forEach { (icon, text) -> if (icon == Ic.KEY) Line(); Row(Modifier.heightIn(min = if (flat) 38.dp else 46.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Glyph(icon, 22.dp, C.muted); Txt(text) } } }
             if (ready) Btn("Ask the car", Modifier.fillMaxWidth(), height = if (flat) 50.dp else 62.dp, onClick = ask) else Btn("Connect first", Modifier.fillMaxWidth(), icon = Ic.BT, height = if (flat) 50.dp else 62.dp) { nav.go("connect") } }
     } } } }
 @Composable private fun Waiting() { val at by if (calm()) remember { mutableFloatStateOf(.3f) } else rememberInfiniteTransition(label = "wait").animateFloat(0f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "wait")
@@ -80,7 +83,7 @@ private val LAMPS = listOf(Lamp("Engine", Ic.ENGINE, HealthItem.ENGINE_LAMP), La
         val dark = LAMPS.count { l -> h != null && h.state(*l.items) == HealthState.UNKNOWN }
         Column(if (worst != null) Modifier.tap { nav.go("healthproblem:${worst.key}") } else Modifier, Arrangement.spacedBy(6.dp)) {
             Title(when { h == null -> if (car.near) "Waiting for\nyour car" else "Not connected"; worst != null -> worst.title; !h.live.running -> "The engine is off"; !h.live.settled -> "Lamp test…"; dark > 0 -> "No fault found"; else -> "Everything looks fine" }, if (worst == null) C.ink else if (worst.stop) C.red else C.amber)
-            Words(when { h == null -> if (car.near) "It has not sent its test readings yet." else "Its health appears here when your car is connected."; worst != null -> worst.detail + if (found.size > 1) ". And ${found.size - 1} more." else "."; !h.live.running -> "XUV checks the lamps once it runs."; !h.live.settled -> "All lamps light up for a moment after the start."
+            Words(when { h == null -> if (car.near) "It has not sent its test readings yet." else "Its health appears here when your car is connected."; worst != null -> worst.detail + if (found.size > 1) ". And ${found.size - 1} more." else "."; !h.live.running -> "Cheetah checks the lamps once it runs."; !h.live.settled -> "All lamps light up for a moment after the start."
                 dark > 0 -> "${count(dark, "lamp is", "lamps are")} not known for your car."; else -> "No warning lamps are lit." }, if (room.flat) 14 else 16) }
         if (room.window == Window.TABLET_SIDEWAYS) Column { PartPage.entries.forEach { p -> val (value, note) = partLine(p, car); Line(); Row(Modifier.fillMaxWidth().tap { nav.go("healthpart:${p.route}") }.heightIn(min = 66.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Glyph(p.icon, 26.dp, C.ice); Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) { Txt(p.label, size = 17, weight = Bold); Txt(note, size = 14, color = C.muted, max = 1) }; Txt(value, size = 26, weight = FontLight) } } }
         LampGrid(h, stop = worst?.stop == true)
@@ -128,13 +131,13 @@ private fun brakes(h: HealthView?) = when (h?.state(HealthItem.BRAKE_FLUID, Heal
     } } }
 
 @Composable internal fun HealthListScreen() { val car = LocalCar.current; val nav = LocalNav.current; val h = car.health; val room = LocalRoom.current; var group by rememberSaveable { mutableIntStateOf(0) }; val items = HealthItem.entries.filter { it.group.ordinal == group }; val wide = if (room.flat) 2 else 1
-    Page("All readings", panel = 460.dp, paged = true, right = { if (room.flat) Btn("Compare again", kind = Kind.CARD, height = 44.dp, size = 15) { nav.go("healthcheck") } else Live() }) {
+    Page("All readings", panel = 460.dp, paged = true, right = { if (room.flat) { Beta(); Btn("Compare again", kind = Kind.CARD, height = 44.dp, size = 15) { nav.go("healthcheck") } } else Live() }) {
         Choices(HealthGroup.entries.map { it.label }, group, Modifier.padding(horizontal = 24.dp)) { group = it }
         val cell: @Composable RowScope.(String, String, String, Int, Color) -> Unit = { a, b, c, size, color -> Txt(a, Modifier.weight(1f), size, color = if (size < 16) C.muted else C.ink, max = 1); Txt(b, Modifier.padding(start = 8.dp), size, if (size < 16) androidx.compose.ui.text.font.FontWeight.Normal else Bold, color, max = 1); Txt(c, Modifier.width(76.dp), if (size < 16) size else 14, color = C.muted, align = TextAlign.End, max = 1) }
         Row(Modifier.padding(horizontal = 24.dp).padding(top = if (room.flat) 6.dp else 14.dp, bottom = 6.dp), Arrangement.spacedBy(36.dp)) { repeat(wide) { Row(Modifier.weight(1f)) { cell("Reading", "Now", "Car sent", 13, C.muted) } } }
         key(group) { Rows((items.size + wide - 1) / wide, if (room.flat) 38.dp else if (room.beside) 40.dp else 46.dp) { i -> Row(Modifier.fillMaxSize(), Arrangement.spacedBy(36.dp)) { repeat(wide) { k -> val item = items.getOrNull(i + k * ((items.size + wide - 1) / wide)); Box(Modifier.weight(1f).fillMaxHeight()) { if (item != null) { Line(); val words = h?.words(item)
             Row(Modifier.fillMaxSize().semantics(true) {}, verticalAlignment = Alignment.CenterVertically) { cell(item.label, words ?: "—", (h?.live ?: car.v.health)?.get(item)?.toString() ?: "Nothing", 16, if (words == null) C.muted else if (words == "Check") C.amber else C.ink) } } } } } } }
-        if (!room.flat) Column(Modifier.padding(horizontal = 24.dp).padding(top = 10.dp, bottom = 20.dp), Arrangement.spacedBy(12.dp)) { Txt("A dash means XUV does not know what the number stands for. Your vehicle number is never read or saved.", size = 14, color = C.muted, line = 1.35f); Btn("Compare with the dash again", Modifier.fillMaxWidth(), Kind.SOFT, height = 52.dp) { nav.go("healthcheck") } }
+        if (!room.flat) Column(Modifier.padding(horizontal = 24.dp).padding(top = 10.dp, bottom = 20.dp), Arrangement.spacedBy(12.dp)) { Txt("A dash means Cheetah does not know what the number stands for. Your vehicle number is never read or saved.", size = 14, color = C.muted, line = 1.35f); Btn("Compare with the dash again", Modifier.fillMaxWidth(), Kind.SOFT, height = 52.dp) { nav.go("healthcheck") } }
     } }
 
 /** Turns raw numbers into readings, once, with the user's eyes on the dashboard. */
@@ -149,11 +152,11 @@ private fun brakes(h: HealthView?) = when (h?.state(HealthItem.BRAKE_FLUID, Heal
     val rows: List<@Composable () -> Unit> = HealthGuess.ASKED.map<HealthItem, @Composable () -> Unit> { item -> { CompareRow(item.label, if ((at[item] ?: 0) > 0 && item !in said) ", or this?" else "", shown(item) ?: if (!ready) "—" else if (item == HealthItem.TEMPERATURE) "Still cold" else "Not clear", said[item], "Same", "Different", ready && options.getValue(item).isNotEmpty()) { pick(item, it) } } } +
         @Composable { CompareRow("Dashboard", "", "All lamps off?", lamps, "Yes", "No", ready) { lamps = it } }
     val can = ready && left == 0 && lamps == true
-    val note = when { live == null -> "Waiting for your car to send its readings."; !live.running && !ready -> "Start the engine first. Then wait a few seconds."; !ready -> "A few seconds, until the lamp test is over."; lamps == false -> "Fix the lit lamp first, then compare again. XUV needs to see the car when all is well."; left > 0 -> "$left left to compare"
-        !seen.revved && !car.demo -> "Press the accelerator gently once before you save. It shows XUV which numbers follow the engine."; said[HealthItem.TEMPERATURE] == null -> "The engine is still cold. Compare again when it is warm to add its temperature."; said.any { !it.value } -> "What did not match stays hidden and sends no alerts."; else -> "XUV now knows what normal looks like." }
+    val note = when { live == null -> "Waiting for your car to send its readings."; !live.running && !ready -> "Start the engine first. Then wait a few seconds."; !ready -> "A few seconds, until the lamp test is over."; lamps == false -> "Fix the lit lamp first, then compare again. Cheetah needs to see the car when all is well."; left > 0 -> "$left left to compare"
+        !seen.revved && !car.demo -> "Press the accelerator gently once before you save. It shows Cheetah which numbers follow the engine."; said[HealthItem.TEMPERATURE] == null -> "The engine is still cold. Compare again when it is warm to add its temperature."; said.any { !it.value } -> "What did not match stays hidden and sends no alerts."; else -> "Cheetah now knows what normal looks like." }
     val save = { model.hub.changeHealth { old -> HealthSetup(true, HealthNormal.of(seen, kept.toMap(), old.normal?.belt), true) }; nav.go("health") }
     Page("Compare once", panel = 460.dp) { Spacer(Modifier.weight(1f)); Column(Modifier.padding(horizontal = 24.dp).padding(bottom = if (room.flat) 12.dp else 22.dp), Arrangement.spacedBy(if (room.flat) 8.dp else 14.dp)) {
-        if (!room.flat) Title("It answered"); Words(if (room.flat) "Look at the dashboard and tell XUV which readings are right." else "The car sends numbers without units. Look at the dashboard and tell XUV which ones are right.")
+        if (!room.flat) Title("It answered"); Words(if (room.flat) "Look at the dashboard and tell Cheetah which readings are right." else "The car sends numbers without units. Look at the dashboard and tell Cheetah which ones are right.")
         if (room.flat) rows.chunked(2).forEachIndexed { i, two -> Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) { two.forEach { Box(Modifier.weight(1f)) { it() } }; if (two.size == 1) Column(Modifier.weight(1f).align(Alignment.CenterVertically)) { Words(note, 14) } } } else { Column { rows.forEach { it() } }; Box(Modifier.heightIn(min = 40.dp)) { Words(note, 14) } }
         Btn("Save as normal", Modifier.fillMaxWidth(), height = if (room.flat) 48.dp else 60.dp, enabled = can, onClick = save)
     } } }
@@ -176,7 +179,7 @@ private fun brakes(h: HealthView?) = when (h?.state(HealthItem.BRAKE_FLUID, Heal
         Spacer(Modifier.height(14.dp))
     } }
     if (belt) { val now = car.v.health?.get(HealthItem.DRIVER_BELT); AlertDialog({ belt = false }, { if (now != null && normal != null) TextButton({ belt = false; model.hub.changeHealth { h -> h.copy(normal = h.normal?.copy(belt = now)) }; save { copy(belt = true) } }) { Txt("It is fastened", weight = Bold, color = C.ice) } }, dismissButton = { TextButton({ belt = false }) { Txt("Not now", weight = Bold, color = C.muted) } }, containerColor = C.card,
-        title = { Txt("Is your belt fastened?", size = 20, weight = Bold) }, text = { Txt(if (now != null && normal != null) "Fasten your own seat belt now. XUV remembers what the car sends, so it knows when it is open." else "Set up Car health and connect first. Then XUV can learn what the car sends with your belt fastened.", color = C.muted, line = 1.45f) }) }
+        title = { Txt("Is your belt fastened?", size = 20, weight = Bold) }, text = { Txt(if (now != null && normal != null) "Fasten your own seat belt now. Cheetah remembers what the car sends, so it knows when it is open." else "Set up Car health and connect first. Then Cheetah can learn what the car sends with your belt fastened.", color = C.muted, line = 1.45f) }) }
 }
 
 internal val EXAMPLE = CarAlert("example", AlertKind.HEALTH, "Engine is too hot", "Stop when it is safe, switch off and let it cool. Do not open the coolant cap", urgent = true, part = HealthPart.ENGINE, stop = true)
