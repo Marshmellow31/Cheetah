@@ -1,15 +1,14 @@
 # Cheetah first tester handoff
 
-Use the Cheetah debug APK (`org.opensense.app`, `0.5.0`) for an
-experimental test. Do not send either original research APK from `apk-input/`.
+Use the newest [release](https://github.com/Marshmellow31/Cheetah/releases/latest) of Cheetah (`org.opensense.app`). Do not send either original research APK from `apk-input/`.
 Local checks do not establish vehicle compatibility or full BlueSense parity.
 
 ## Before starting
 
 Record phone model, Android version, vehicle year/variant, head-unit model and
 firmware, selected BlueSense generation, and APK SHA-256. Do not include a VIN,
-registration number or Bluetooth address. Preserve existing app records before
-uninstalling: a debug-signature mismatch can prevent an in-place update.
+registration number or Bluetooth address. Releases install over
+each other from 0.6.0 on. A build of your own has another signature and needs an uninstall: back up inside Cheetah first.
 
 ## Phone-only check
 
@@ -20,8 +19,8 @@ uninstalling: a debug-signature mismatch can prevent an in-place update.
 3. Add, edit and delete a made-up fill-up and reminder. Restart and check they are kept.
 4. Refuse Nearby devices, then allow it. Turn Bluetooth off and on. Expect guidance and no
    invented values.
-5. Try SOS with **practice** in SOS setup before relying on it. A real test text needs a SIM and
-   a person who knows it is a test.
+5. Try SOS with **practice** in SOS setup before relying on it. SOS opens your messages app with the text
+   written; only press Send to a person who knows it is a test.
 6. Check papers, notification times and a recorded trip on the phone itself.
 
 ## First parked vehicle check

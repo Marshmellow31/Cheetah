@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import org.opensense.app.OpenSenseViewModel
+import org.opensense.app.garage.PhoneSpeed
 import org.opensense.app.garage.TripService
 import org.opensense.app.sos.Sos
 import org.opensense.app.storage.Look
@@ -53,7 +54,8 @@ import org.opensense.core.sos.SosPhase
     val seen by model.memory.seen.collectAsStateWithLifecycle(); val asked by model.actions.requests.collectAsStateWithLifecycle()
     val data by model.garage.data.collectAsStateWithLifecycle()
     val setup by model.hub.health.collectAsStateWithLifecycle()
-    val car = remember(link, demo, seen, asked, data.warnings, model.unit, model.profile, setup) { CarNow(link, demo, seen, asked, data.warnings, model.unit, model.profile?.tyreSensors, setup) }
+    val pace by PhoneSpeed.kmh.collectAsStateWithLifecycle()
+    val car = remember(link, demo, seen, asked, data.warnings, model.unit, model.profile, setup, pace) { CarNow(if (pace != null && !demo) link.copy(vehicle = link.vehicle.copy(speed = pace)) else link, demo, seen, asked, data.warnings, model.unit, model.profile?.tyreSensors, setup) }
     Follow(model, nav, car)
     XuvTheme(dark) {
         CompositionLocalProvider(LocalNav provides nav, LocalCar provides car, LocalStage provides remember { Stage() }) {

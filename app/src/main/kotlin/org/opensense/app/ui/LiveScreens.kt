@@ -1,5 +1,6 @@
 package org.opensense.app.ui
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -257,7 +258,11 @@ private fun economy(v: LiveVehicle) = v.economy?.let { "$it km/l" } ?: "—"
 @Composable internal fun DriveScreen(model: OpenSenseViewModel) {
     val car = LocalCar.current; val nav = LocalNav.current; val room = LocalRoom.current; val view = LocalView.current
     DisposableEffect(view) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
-    val speed = if (car.near) car.v.speed?.toString() ?: "—" else "—"; val left = car.v.range?.toString() ?: "—"; val can = car.near && car.v.media != null
+    val (phone, allow) = rememberSpeed(ask = !car.demo); val now = if (car.demo) car.v.speed else phone ?: car.v.speed.takeIf { car.near }
+    // GPS speaks once a second; counting through the numbers between keeps it alive.
+    val smooth by animateIntAsState(now ?: 0, if (calm()) snap() else tween(700, easing = LinearEasing), label = "speed"); val speed = if (now == null) "—" else "$smooth"
+    val why = if (now != null) null else if (allow != null) "Tap to show your speed" else "Looking for GPS"; val hint: @Composable () -> Unit = { if (why != null) Txt(why, (if (allow != null) Modifier.tap(onClick = allow) else Modifier).heightIn(min = 48.dp).wrapContentHeight(), 18, Bold, if (allow != null) C.ice else C.muted) }
+    val left = car.v.range?.toString() ?: "—"; val can = car.near && car.v.media != null
     val warning = car.alerts.firstOrNull { it.urgent && it.key !in model.hidden }
     // Only with an engine speed that was compared with the dashboard.
     val rev = car.health?.takeIf { it.rpm != null }
@@ -268,7 +273,7 @@ private fun economy(v: LiveVehicle) = v.economy?.let { "$it km/l" } ?: "—"
         if (rev != null) Box(Modifier.fillMaxHeight(), Alignment.Center) { RevDial(speed, rev, minOf(room.height * .84f, room.width * .42f), car.limits.health.shift && warning?.stop != true) }
         // With the dial the car has the middle, and the words stand above and below it.
         Column(Modifier.weight(1f).fillMaxHeight().padding(vertical = if (rev != null) 6.dp else 0.dp), if (rev != null) Arrangement.Top else Arrangement.Center, if (rev != null) Alignment.CenterHorizontally else Alignment.Start) {
-            if (rev == null) { Big(speed, (room.height.value * .54f).toInt().coerceAtMost(330), line = .95f, max = 1); Txt("km/h, $left km left", size = 20, color = C.muted) } else { Txt("$left km left", size = 20, color = C.muted); Spacer(Modifier.weight(1f)) }
+            if (rev == null) { Big(speed, (room.height.value * .54f).toInt().coerceAtMost(330), line = .95f, max = 1); Txt("km/h, $left km left", size = 20, color = C.muted); hint() } else { Txt("$left km left", size = 20, color = C.muted); Spacer(Modifier.weight(1f)) }
             if (warning != null) Txt(warning.title, Modifier.padding(top = 10.dp), 20, Medium, if (warning.stop) C.red else C.amber, max = 1)
             Txt(car.nowPlaying ?: car.status, Modifier.padding(top = 10.dp), 20, Medium, if (warning != null) C.muted else C.ink, max = 1)
         }
@@ -278,7 +283,7 @@ private fun economy(v: LiveVehicle) = v.economy?.let { "$it km/l" } ?: "—"
             RoundBtn(Ic.CLOSE, "Leave drive view", size = 64.dp, back = C.card) { nav.back() }
             Row(Modifier.padding(end = 10.dp)) { Txt(left, Modifier.alignByBaseline(), 26, Medium); Txt(" km left", Modifier.alignByBaseline(), color = C.muted) }
         }
-        Column(Modifier.fillMaxWidth().padding(top = room.fraction(20)), horizontalAlignment = Alignment.CenterHorizontally) { if (rev != null) RevDial(speed, rev, minOf(room.width * .76f, room.height * .42f), car.limits.health.shift && warning?.stop != true) else Big(speed, (room.width.value * .55f).toInt().coerceAtMost(420), line = .95f, max = 1); if (rev == null) Txt("km/h", size = 20, color = C.muted) }
+        Column(Modifier.fillMaxWidth().padding(top = room.fraction(20)), horizontalAlignment = Alignment.CenterHorizontally) { if (rev != null) RevDial(speed, rev, minOf(room.width * .76f, room.height * .42f), car.limits.health.shift && warning?.stop != true) else Big(speed, (room.width.value * .55f).toInt().coerceAtMost(420), line = .95f, max = 1); if (rev == null) Txt("km/h", size = 20, color = C.muted); hint() }
         Spacer(Modifier.weight(1f))
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 20.dp), Arrangement.spacedBy(12.dp)) {
             if (warning != null) Txt(warning.title, Modifier.fillMaxWidth(), 22, Medium, if (warning.stop) C.red else C.amber, align = TextAlign.Center, max = 1)

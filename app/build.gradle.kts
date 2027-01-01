@@ -7,8 +7,8 @@ android {
         applicationId = "org.opensense.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 9
-        versionName = "0.6.1"
+        versionCode = 10
+        versionName = "0.6.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // The release key never lives in the repository. Its place and passwords come from the environment or from ~/.gradle/gradle.properties.

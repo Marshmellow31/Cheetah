@@ -2,11 +2,12 @@ package org.opensense.app.vehicle
 
 import android.bluetooth.BluetoothDevice
 import android.content.Context
+import android.os.SystemClock
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import org.opensense.app.CarWidget
 import org.opensense.app.Notices
-import org.opensense.app.storage.DiagnosticReporter
+import org.opensense.app.garage.PhoneSpeed
 import org.opensense.app.storage.GarageStore
 import org.opensense.app.storage.SettingsStore
 import org.opensense.bluetooth.HeadUnits
@@ -16,6 +17,7 @@ import org.opensense.core.control.*
 import org.opensense.core.diagnostics.DiagnosticCode
 import org.opensense.core.diagnostics.DiagnosticLog
 import org.opensense.core.model.HealthSetup
+import org.opensense.core.protocol.MediaAction
 import org.opensense.core.session.*
 
 /** How long each step of the present connection took, in milliseconds. */
@@ -29,6 +31,7 @@ class VehicleHub private constructor(private val app: Context) {
             instance ?: VehicleHub(context.applicationContext).also { instance = it }
         }
         private const val FILL_UP_KM = 150
+        private val SOURCE_ACTIONS = mapOf(0 to MediaAction.IPOD, 1 to MediaAction.USB, 2 to MediaAction.AUX, 3 to MediaAction.BLUETOOTH, 4 to MediaAction.RADIO, 5 to MediaAction.CD)
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val store = SettingsStore(app)
@@ -55,9 +58,9 @@ class VehicleHub private constructor(private val app: Context) {
     fun stopAskingHealth() { demoAnswer?.cancel(); if (mutableDemo.value) demo.health(HealthAsk.IDLE) else connection.engine.stopAskingHealth() }
     private val mutableSteps = MutableStateFlow(LinkSteps())
     val steps = mutableSteps.asStateFlow()
+    private val startSound = StartSound { store.startSource }
     /** The user disconnected on purpose: stay off until they connect again or rejoin the car. */
     private var declined = false
-    private var reported = 0L
 
     init {
         scope.launch {
@@ -82,7 +85,6 @@ class VehicleHub private constructor(private val app: Context) {
         if (now.link == VehicleLink.ACTIVE && before.link != VehicleLink.ACTIVE) Notices.clearNotConnected(app)
         if (now.link == VehicleLink.FAILED && before.link != VehicleLink.FAILED) scope.launch { if (limits().connection) Notices.notConnected(app, now.message) }
         if (before.link == VehicleLink.ACTIVE && now.link != VehicleLink.ACTIVE) { before.vehicle.ecoSense?.let { memory.rememberDrive(it, time, store.driver) }; actions.clear() }
-        if (before.inProgress && !now.inProgress) reportSession()
     }
     private suspend fun limits() = GarageStore.get(app).snapshot().warnings
 
@@ -90,9 +92,16 @@ class VehicleHub private constructor(private val app: Context) {
     private suspend fun watch() {
         val tracker = AlertTracker(); val raised = mutableSetOf<String>()
         var fillChecked = false; var shown: Any? = null
+        startSound.begin(SystemClock.elapsedRealtime())
         try {
             while (true) {
-                val v = connection.state.value.vehicle; val now = System.currentTimeMillis(); val limits = limits()
+                PhoneSpeed.forgetOld(); val v = connection.state.value.vehicle.let { car -> PhoneSpeed.kmh.value?.let { car.copy(speed = it) } ?: car }; val now = System.currentTimeMillis(); val limits = limits()
+                if (Control.SOURCE in actions.requests.value.waiting) startSound.driverChose()
+                when (val step = startSound.step(v.media, SystemClock.elapsedRealtime())) {
+                    is StartSound.Step.Ask -> connection.engine.askSound()
+                    is StartSound.Step.Switch -> SOURCE_ACTIONS[step.source]?.let { connection.engine.media(it) }
+                    null -> Unit
+                }
                 val range = v.range
                 if (range != null && !fillChecked) {
                     fillChecked = true
@@ -109,7 +118,7 @@ class VehicleHub private constructor(private val app: Context) {
                 if (summary != shown) { shown = summary; memory.remember(v, now); CarWidget.refresh(app) }
                 delay(2_000)
             }
-        } finally { raised.filter { it.startsWith("door") || it == "lights" }.forEach { Notices.clearAlert(app, it) }; CarWidget.refresh(app) }
+        } finally { startSound.end(SystemClock.elapsedRealtime()); raised.filter { it.startsWith("door") || it == "lights" }.forEach { Notices.clearAlert(app, it) }; CarWidget.refresh(app) }
     }
 
     fun connect(id: String) { declined = false; stopDemo(); connection.connect(id); keepRunning() }
@@ -133,15 +142,4 @@ class VehicleHub private constructor(private val app: Context) {
     fun isCar(device: BluetoothDevice) = HeadUnits.isHeadUnit(app, device)
     fun carLeft(device: BluetoothDevice) = connection.headUnitLeft(device)
     private fun keepRunning() { if (connection.state.value.inProgress) VehicleService.start(app) }
-
-    /** Opt-in, codes-only upload when a vehicle session ends. */
-    private fun reportSession() {
-        if (!store.shareDiagnostics || !DiagnosticReporter.configured) return
-        val fresh = log.events.value.filter { it.timeMillis > reported }
-        if (fresh.isEmpty()) return
-        reported = fresh.last().timeMillis
-        val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "?"
-        val body = DiagnosticReporter.payload(store.installId, version, fresh)
-        scope.launch { DiagnosticReporter.send(body) }
-    }
 }

@@ -36,12 +36,14 @@ private class Attempt(val automatic: Boolean, val number: Int) {
     @Volatile var hellos = 0
     @Volatile var welcomed = false
     @Volatile var fallback = false
+    /** How often the car was asked for its health. Whether it answered shows as "60/155" among the messages, another size after 60/ is an answer that cannot be read. */
+    @Volatile var healthAsked = 0
     /** Which kinds of message arrived, as "ID/length" and how often. Never what they contained. */
     @Volatile var shapes: Map<String, Int> = emptyMap()
     private fun since(time: Long) = if (time == 0L || opened == 0L) -1 else time - opened
     fun sessionMillis(now: Long) = if (readyAt == 0L) 0 else now - readyAt
-    fun summary(reason: EndReason) = "attempt=$number automatic=$automatic reason=${reason.name.lowercase()} fallbackSocket=$fallback writes=$writes " +
-        "incomingBytes=$bytes acceptedFrames=$accepted rejectedFrames=$rejected firstWriteMs=${since(firstWrite)} firstReadMs=${since(firstRead)} hellos=$hellos welcomed=$welcomed " +
+    fun summary(reason: String) = "attempt=$number automatic=$automatic reason=$reason fallbackSocket=$fallback writes=$writes " +
+        "incomingBytes=$bytes acceptedFrames=$accepted rejectedFrames=$rejected firstWriteMs=${since(firstWrite)} firstReadMs=${since(firstRead)} hellos=$hellos welcomed=$welcomed healthAsked=$healthAsked " +
         "messages=" + shapes.entries.joinToString(",") { "${it.key}x${it.value}" }.ifEmpty { "none" }
 }
 
@@ -61,6 +63,9 @@ class VehicleEngine(private val scope: CoroutineScope, private val log: Diagnost
     private var pageSince = 0L
     private var asked = mutableMapOf<Pair<Int?, HeadUnitPage>, Int>()
     private var outgoing: Channel<ByteArray>? = null
+    private var current: Attempt? = null
+    /** The connection that is open now, in the words of the reports about ended ones. */
+    @Synchronized fun present(): String? = current?.takeIf { mutable.value.inProgress }?.summary("open")
     private var session: VehicleSession? = null
     private var lastCommand: Long? = null
     private var generation = 0L
@@ -79,17 +84,26 @@ class VehicleEngine(private val scope: CoroutineScope, private val log: Diagnost
         return true
     }
     @Synchronized fun stopAskingHealth() { if (trialSince != 0L) { trialSince = 0; pageDue = true; mutable.update { it.copy(health = HealthAsk.IDLE) } } }
+    /** Has the car say what is playing, when it has not by itself; the open screen gets its readings back right after. */
+    @Synchronized fun askSound() { if (mutable.value.link == VehicleLink.ACTIVE && page != HeadUnitPage.AUDIO) { outgoing?.trySend(VehicleCommands.page(HeadUnitPage.AUDIO)); pageDue = true } }
     /**
      * Asks for the car's health between everything else. The question is a page name like any other, so the head unit
      * may send that page's readings instead of the open screen's; naming the open screen again right after gives them back.
      */
-    private fun healthTurn(protocol: VehicleSession, queue: Channel<ByteArray>, time: Long) {
+    private fun healthTurn(protocol: VehicleSession, queue: Channel<ByteArray>, time: Long, attempt: Attempt) {
         fun name() { pageDue = false; pageNamed = time; queue.trySend(VehicleCommands.page(page)) }
-        fun ask() { healthAsked = time; queue.trySend(VehicleCommands.page(HeadUnitPage.HEALTH)) }
+        fun ask() { healthAsked = time; attempt.healthAsked++; queue.trySend(VehicleCommands.page(HeadUnitPage.HEALTH)) }
         if (trialSince != 0L) {
-            if (protocol.healthAt >= trialSince) { trialSince = 0; misses = 0; mutable.update { it.copy(health = HealthAsk.ANSWERED) }; name() }
-            else if (time - trialSince > timings.healthTrial) { trialSince = 0; mutable.update { it.copy(health = HealthAsk.SILENT) }; name() }
-            else ask()
+            fun end(how: HealthAsk) { trialSince = 0; misses = 0; mutable.update { it.copy(health = how) }; name() }
+            val waited = time - trialSince
+            when {
+                protocol.healthAt >= trialSince -> end(HealthAsk.ANSWERED)
+                protocol.healthOddAt >= trialSince -> end(HealthAsk.OTHER)
+                // A busy head unit is not asked, so its silence says nothing. Waiting for it ends too.
+                healthAsked == 0L && waited > timings.healthTrial -> end(HealthAsk.BUSY)
+                healthAsked != 0L && waited > timings.healthTrial -> end(HealthAsk.SILENT)
+                !protocol.busy -> ask()
+            }
             return
         }
         // A car that stopped answering is asked less and less, so the question never gets in the way.
@@ -141,7 +155,7 @@ class VehicleEngine(private val scope: CoroutineScope, private val log: Diagnost
                 catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: SecurityException) { EndReason.PERMISSION_REVOKED }
                 catch (_: Exception) { EndReason.SESSION_ENDED }
-            report(attempt.summary(reason))
+            report(attempt.summary(reason.name.lowercase()))
             val nearby = try { headUnit.isNearby() } catch (_: SecurityException) { false }
             val wait = owned(own) {
                 val wait = if (reason.retry && present) policy.next(attempt.sessionMillis(now()), nearby) else null
@@ -194,7 +208,7 @@ class VehicleEngine(private val scope: CoroutineScope, private val log: Diagnost
         try {
             coroutineScope {
                 attempt.opened = now()
-                owned(own) { trialSince = 0; healthAsked = 0; pageNamed = 0; pageDue = false; misses = 0 }
+                owned(own) { current = attempt; trialSince = 0; healthAsked = 0; pageNamed = 0; pageDue = false; misses = 0 }
                 val protocol = VehicleSession(timings.silence, now)
                 val queue = Channel<ByteArray>(32)
                 owned(own) {
@@ -235,7 +249,7 @@ class VehicleEngine(private val scope: CoroutineScope, private val log: Diagnost
                         }
                         owned(own) {
                             mutable.update { it.copy(vehicle = protocol.current()) }
-                            if (protocol.ready && !protocol.busy) healthTurn(protocol, queue, time)
+                            if (protocol.ready && (!protocol.busy || trialSince != 0L)) healthTurn(protocol, queue, time, attempt)
                             if (page == HeadUnitPage.AUDIO && protocol.ready && !protocol.busy && time - pageSince >= timings.follow) {
                                 val source = protocol.vehicle.media?.source
                                 protocol.missing().firstOrNull { (asked[source to it] ?: 0) < ASK_TIMES }?.let { asked.merge(source to it, 1, Int::plus); pageSince = time; queue.trySend(VehicleCommands.page(it)) }

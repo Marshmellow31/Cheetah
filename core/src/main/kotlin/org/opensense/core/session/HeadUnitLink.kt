@@ -8,8 +8,11 @@ import java.io.OutputStream
 enum class VehicleLink { DISCONNECTED, CONNECTING, WAITING, ACTIVE, FAILED }
 /** What happened to the last control the user tapped. Sending is not proof that the car acted on it. */
 enum class CommandStatus { QUEUED, BUSY, RATE_LIMITED, UNAVAILABLE }
-/** Whether the car answers the question for its health. IDLE until it is asked in this session. */
-enum class HealthAsk { IDLE, ASKING, ANSWERED, SILENT }
+/**
+ * Whether the car answers the question for its health. IDLE until it is asked in this session.
+ * BUSY: it could not be asked. OTHER: it answered, but not in the form the original app reads.
+ */
+enum class HealthAsk { IDLE, ASKING, ANSWERED, SILENT, BUSY, OTHER }
 data class VehicleLinkState(val link: VehicleLink = VehicleLink.DISCONNECTED, val vehicle: LiveVehicle = LiveVehicle(),
     val message: String = "No vehicle connected", val received: Int = 0, val rejected: Int = 0, val celsius: Boolean? = null, val busy: Boolean = false,
     val command: CommandStatus? = null, val incomingBytes: Long = 0, val health: HealthAsk = HealthAsk.IDLE) {

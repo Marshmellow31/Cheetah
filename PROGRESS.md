@@ -2,6 +2,42 @@
 
 Older entries below use the project's first name, OpenSense.
 
+## 1 January 2027 — 0.6.2 Easier to install, real speed, easier dial
+
+**Play Protect.** People could not install 0.6.1: "App blocked to protect your device". The only
+permission it had from the group Play Protect acts on was sending SMS. It is gone. The likely cause is
+removed, but only an install on a phone that was blocked before can prove it.
+
+- **SOS** now writes the message and opens it in the messages app; the user presses Send.
+- **No data collection.** The internet permission, "Help improve Cheetah" and the collector in
+  `workers/` are removed. A test fails if any of these permissions comes back.
+- **Speed** in Drive and while recording comes from the phone's GPS. It relied on a car message whose
+  meaning was never confirmed.
+- **Car starts with:** the head unit often starts on the radio. Once per start Cheetah puts it on the
+  chosen source: Bluetooth unless changed, or USB, iPod, AUX, CD, radio, or whatever was on. What the
+  driver picks afterwards stays, also after a short drop.
+- **Temperature dial:** a drag works in any direction and anywhere near the arc. Before, it only
+  noticed sideways movement.
+- **3D car:** drawn sharper, keeps more sharpness while moving, gets its quality back after a slow
+  moment, and runs at the screen's own rate on 90 Hz screens.
+- **Car health (still beta).** Why it did not work in the W7 is not proven. The question is byte for
+  byte the one the original's hidden test screen sends, and no normal screen of the original uses it,
+  so a production head unit may simply not answer. Two weak spots were fixed: a busy head unit kept
+  Cheetah asking without an end, and an answer of another size counted as silence. The problem report
+  now says how often the car was asked and what came back, which settles it.
+- **Updating.** First release that is not marked as a preview, so the download link always gives the
+  newest version. Same key and package name as 0.6.0 and 0.6.1, so it installs over them. Settings →
+  Look for a new version opens the newest release in the browser. The release workflow now refuses
+  any other key, because nobody could update to such a build.
+
+**Verified:** 195 automated tests, lint and the release build pass. The APK (version code 10, SHA-256
+`24ceb6562bf8365f46af195550ac47ca4c267cf4b2eaa704bd8db7ea0da72d02`)
+has the same package and key as 0.6.1 and asks for no SMS or internet permission. Not tried on a
+phone or in a car yet: the speed, the dial, the starting source and an update over 0.6.1.
+
+**Not verified:** installing on a phone that was blocked; GPS speed, the dial, the sharper car and the
+starting source in the car; SOS with a real messages app.
+
 ## 30 December 2026 — 0.6.1 Cheetah, and Car health marked as beta
 
 The app is now called **Cheetah** and has its own icon, painted by `docs/logo/paint.py` without any

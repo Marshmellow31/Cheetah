@@ -149,7 +149,7 @@ private fun week(trips: List<TripRecord>): Week { val today = LocalDate.now(zone
         drawPath(path, c.line, style = Stroke(9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)); drawPath(path, c.ink, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
 }
 @Composable internal fun RecordScreen(model: OpenSenseViewModel) { val now by TripService.state.collectAsStateWithLifecycle(); val context = LocalContext.current; val nav = LocalNav.current; val start = rememberRecorder(model)
-    var time by remember { mutableLongStateOf(System.currentTimeMillis()) }; var was by remember { mutableStateOf(now.active) }
+    val (pace, _) = rememberSpeed(ask = false); var time by remember { mutableLongStateOf(System.currentTimeMillis()) }; var was by remember { mutableStateOf(now.active) }
     LaunchedEffect(now.active) { while (now.active) { time = System.currentTimeMillis(); kotlinx.coroutines.delay(1_000) } }
     LaunchedEffect(now.active) { if (was && !now.active) now.savedId?.let { nav.replace("trip:$it") }; was = now.active }
     Page("", right = { if (now.active) Row(Modifier.background(C.card, CircleShape).height(48.dp).padding(horizontal = 18.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) { Box(Modifier.size(9.dp).background(C.red, CircleShape)); Txt("Recording", size = 15, weight = Bold) } }) {
@@ -158,7 +158,7 @@ private fun week(trips: List<TripRecord>): Week { val today = LocalDate.now(zone
             val spent = if (now.active) (time - now.startedAt).coerceAtLeast(0) else 0
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
                 Distance(km(now.distance).takeIf { now.active } ?: "0", "km", 80)
-                Column(horizontalAlignment = Alignment.End) { Big("%d:%02d".format(spent / 60_000, spent / 1000 % 60), 26, line = 1.2f); Txt(if (now.active && spent > 60_000) "${(now.distance / spent * 3600).whole()} km/h average" else " ", size = 14, color = C.muted) }
+                Column(horizontalAlignment = Alignment.End) { Big("%d:%02d".format(spent / 60_000, spent / 1000 % 60), 26, line = 1.2f); Txt(if (now.active && pace != null) "$pace km/h now" else if (now.active && spent > 60_000) "${(now.distance / spent * 3600).whole()} km/h average" else " ", size = 14, color = C.muted) }
             }
             if (now.active) Btn("Stop and save", Modifier.fillMaxWidth(), Kind.RED, Ic.STOP, 64.dp) { TripService.stop(context) } else Btn("Start a trip", Modifier.fillMaxWidth(), icon = Ic.ROUTE, height = 64.dp, onClick = start)
             Txt(if (now.active && now.points.isEmpty()) now.message else if (now.active) "Keeps going with the screen off." else if (now.message.startsWith("Ready")) "Start before you set off, then put the phone away." else now.message, Modifier.fillMaxWidth(), 14, color = C.muted, align = TextAlign.Center)

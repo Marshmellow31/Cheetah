@@ -44,10 +44,10 @@ class OpenSenseViewModel(application: Application) : AndroidViewModel(applicatio
     var unit: PressureUnit get() = unitNow; set(value) { store.pressureUnit = value; unitNow = value }
     private var autoNow by mutableStateOf(store.autoConnect)
     var autoConnect: Boolean get() = autoNow; set(value) { store.autoConnect = value; autoNow = value; if (value) hub.lookForCar() }
+    private var startNow by mutableStateOf(store.startSource)
+    var startSource: Int? get() = startNow; set(value) { store.startSource = value; startNow = value }
     private var parkNow by mutableStateOf(store.autoPark)
     var autoPark: Boolean get() = parkNow; set(value) { store.autoPark = value; parkNow = value }
-    private var shareNow by mutableStateOf(store.shareDiagnostics)
-    var shareDiagnostics: Boolean get() = shareNow; set(value) { store.shareDiagnostics = value; shareNow = value; if (!value) store.resetInstallId() }
     private var profileNow by mutableStateOf(store.profile)
     var profile: VehicleProfile? get() = profileNow; set(value) { store.profile = value; profileNow = value }
     val welcomed get() = store.welcomed

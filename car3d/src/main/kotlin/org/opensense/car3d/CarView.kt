@@ -10,6 +10,7 @@ import android.util.Log
 import android.view.Choreographer
 import android.view.TextureView
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -30,6 +31,8 @@ class CarView(context: Context) : TextureView(context), TextureView.SurfaceTextu
     private var painter: Painter? = null
     private var wanted = Shot.CAR.pose()
     private var active = true
+    /** Pictures a second of this screen. */
+    @Volatile private var rate = 60f
 
     init { isOpaque = false; surfaceTextureListener = this }
 
@@ -41,6 +44,7 @@ class CarView(context: Context) : TextureView(context), TextureView.SurfaceTextu
     fun setActive(value: Boolean) { if (value != active) { active = value; painter?.let { p -> p.post { p.active = value; p.wake() } } } }
 
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+        rate = display?.refreshRate?.takeIf { it in 30f..240f } ?: 60f
         painter = Painter(surface, width, height, wanted.copy(), active)
     }
     override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) { painter?.let { p -> p.post { p.resize(width, height) } } }
@@ -61,7 +65,7 @@ class CarView(context: Context) : TextureView(context), TextureView.SurfaceTextu
         private var renderer: Renderer? = null
         private var waiting = false; private var last = 0L; private var seconds = 1.2f; private var roll = 0f; private var dirty = true
         /** Share of the full sharpness used now, and while the car moves; the eye cannot see detail in something that moves. */
-        private var sharp = 1f; private var late = 0; private var frames = 0; private var misfits = 0; private var warmed = false
+        private var sharp = 1f; private var late = 0; private var even = 0; private var frames = 0; private var misfits = 0; private var warmed = false
 
         init { post { runCatching(::open).onFailure(::giveUp); wake() } }
         fun post(work: () -> Unit) { handler.post(work) }
@@ -81,7 +85,7 @@ class CarView(context: Context) : TextureView(context), TextureView.SurfaceTextu
                 EGL14.EGL_RENDERABLE_TYPE, EGLExt.EGL_OPENGL_ES3_BIT_KHR, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT, EGL14.EGL_SAMPLES, samples, EGL14.EGL_NONE), 0, found, 0, 1, count, 0)
             return found[0].takeIf { count[0] > 0 }
         }
-        private fun wide(size: Int) = (size * sharp * minOf(1f, 2.5f / resources.displayMetrics.density)).toInt().coerceAtLeast(1)
+        private fun wide(size: Int) = (size * sharp * minOf(1f, FINEST / resources.displayMetrics.density)).toInt().coerceAtLeast(1)
         private fun sharpen(share: Float) { if (share != sharp) { sharp = share; misfits = 0; surface.setDefaultBufferSize(wide(width), wide(height)) } }
         private fun surfaceUp() {
             if (window != EGL14.EGL_NO_SURFACE) { EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT); EGL14.eglDestroySurface(display, window) }
@@ -98,22 +102,23 @@ class CarView(context: Context) : TextureView(context), TextureView.SurfaceTextu
             val drawing = renderer ?: return
             if (!active) return
             val passed = if (last == 0L) 1 / 60f else (nanos - last) / 1e9f
-            // An even rhythm looks smoother than a faster uneven one: 60 pictures a second while the car moves, about 40 while only the air or the lamps do.
-            if (last != 0L && passed < (if (motion.resting) .023f else .0155f)) { next(); return }
+            // An even rhythm looks smoother than a faster uneven one: every picture of a 60 or 90 Hz screen, every second one of a faster screen, and about 40 a second while only the air or the lamps move.
+            val beat = 1f / rate; val rhythm = beat * (rate / 75f).roundToInt().coerceAtLeast(1); val due = if (motion.resting) maxOf(rhythm, .0235f) else rhythm
+            if (last != 0L && passed < due - beat * .4f) { next(); return }
             last = nanos
             val step = passed.coerceAtMost(.05f)
             val moving = motion.step(step); val now = motion.now
             val playing = !still && (now[Pose.SPEED] > .3f || (now[Pose.FAN] > .01f || now[Pose.REAR] > .01f) && now[Pose.GLASS] > .02f || now.hazards || (Pose.HOT until Pose.REAR).any { now[it] > .01f } || (Pose.BAD until Pose.SIZE).any { now[it] > .01f })
             if (moving || playing || dirty) {
                 dirty = false
-                sharpen(if (moving) inMotion else if (playing) maxOf(inMotion, .85f) else 1f)
+                sharpen(if (moving) inMotion else if (playing) maxOf(inMotion, .9f) else 1f)
                 if (!still) { seconds += step; roll = (roll + step * now[Pose.SPEED] / 3.6f / .371f * .35f) % (2 * PI.toFloat() * 1000) }
                 val size = IntArray(2); EGL14.eglQuerySurface(display, window, EGL14.EGL_WIDTH, size, 0); EGL14.eglQuerySurface(display, window, EGL14.EGL_HEIGHT, size, 1)
                 val camera = Camera(now, size[0].coerceAtLeast(1), size[1].coerceAtLeast(1))
                 try { drawing.draw(now, camera, seconds, roll, still || sin(seconds * 9) > 0) } catch (e: Exception) { giveUp(e); return }
                 if (!EGL14.eglSwapBuffers(display, window)) { giveUp(IllegalStateException("swap ${EGL14.eglGetError()}")); return }
                 main.post { listener?.drawn(camera) }
-                if (moving) pace(passed) else { frames = 0; late = 0 }
+                if (moving) pace(passed > rhythm * 1.35f) else { frames = 0; late = 0 }
                 // A new sharpness arrives a picture or two later, so the last picture of a movement is drawn again until it fits.
                 if (!moving && !playing && size[0] != wide(width)) { dirty = true; if (++misfits == 4) runCatching(::surfaceUp).onFailure(::giveUp) else if (misfits > 6) dirty = false }
                 if (moving || playing || dirty) next()
@@ -121,11 +126,12 @@ class CarView(context: Context) : TextureView(context), TextureView.SurfaceTextu
             }
         }
         private fun next() { waiting = true; Choreographer.getInstance().postFrameCallback(this) }
-        /** Trades a little more sharpness for smoothness when this phone keeps missing pictures. */
-        private fun pace(passed: Float) {
-            if (inMotion <= .45f || ++frames < 6) return
-            late = if (passed > .021f) late + 1 else maxOf(0, late - 1)
-            if (late > 8) { inMotion *= .86f; late = 0; frames = 0 }
+        /** Trades a little sharpness for smoothness when this phone keeps missing pictures, and takes it back once it keeps up again: one busy moment must not leave the car blurred for good. */
+        private fun pace(missed: Boolean) {
+            if (++frames < 6) return
+            if (missed) { late++; even = 0 } else { late = maxOf(0, late - 1); even++ }
+            if (late > 8 && inMotion > SOFTEST) { ceiling = maxOf(SOFTEST, inMotion * .97f); inMotion = maxOf(SOFTEST, inMotion * .88f); late = 0; frames = 0 }
+            else if (even > 150 && inMotion < ceiling) { inMotion = minOf(ceiling, inMotion * 1.06f); even = 0 }
         }
         private fun giveUp(cause: Throwable) {
             Log.w("CarView", "The 3D car stopped: ${cause.message}")
@@ -142,5 +148,7 @@ class CarView(context: Context) : TextureView(context), TextureView.SurfaceTextu
             thread.quitSafely()
         }
     }
-    private companion object { /** Kept for as long as the app runs, so a slower phone has to find its pace only once. */ @Volatile var inMotion = .72f }
+    private companion object { /** Kept for as long as the app runs, so a slower phone has to find its pace only once. */ @Volatile var inMotion = .88f; @Volatile var ceiling = .94f
+        /** Pixels for each dp at the most: above this the eye sees no difference, but the phone gets warm. */
+        const val FINEST = 3.25f; const val SOFTEST = .58f }
 }

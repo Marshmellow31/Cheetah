@@ -151,7 +151,10 @@ is 158 bytes long. The screen reads from it the gear and suggested gear, engine 
 temperature, oil pressure, battery voltage, brake pedal, fluid and wear, clutch, accelerator,
 warning lamps, ESC, ABS and hill functions, seat belts, airbag lamp, fuel level, water in fuel,
 air filter, odometer and parts of the vehicle number. It only reads. **Cheetah asks for it since 0.6.0 (Car → Health), every
-10 seconds, or faster while one of its screens is open. No car has answered yet.** The answer has
+10 seconds, or faster while one of its screens is open. No car has answered yet: a 2018 W7 did
+not give readings on 30 December 2026.** To see why, send the problem report after asking once: `healthAsked=` says how often
+the car was asked, `60/155` among the messages is a readable answer, `60/` with another number is a different one, and neither
+means silence. The answer has
 no units and no list of fault codes, so Cheetah shows a meaning only after the owner compared it with
 the dashboard. The bytes of the vehicle number are skipped: never decoded, shown or logged.
 

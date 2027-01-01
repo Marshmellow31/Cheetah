@@ -63,5 +63,5 @@ widget, tiles, shortcuts, backup and restore, tablets and sideways, practice SOS
 
 `GarageStore` keeps a private versioned JSON file: 1,000 fills, 200 reminders, 100 papers, 50
 trips of up to 2,000 points, 50 favourite places. A damaged file is kept and blocks writing
-rather than being reset. SMS needs the permission and a SIM; without it, the messages app opens
-with the text filled in. Calls always open the dialer.
+rather than being reset. SOS opens the messages app with the text filled in; the
+user presses Send. Calls always open the dialer.

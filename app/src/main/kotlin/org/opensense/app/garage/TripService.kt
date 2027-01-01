@@ -66,6 +66,7 @@ class TripService : Service(), LocationListener {
         if (finished || started == 0L || !location.hasAccuracy()) return
         val age = SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos
         if (age !in 0..30_000_000_000L) return
+        PhoneSpeed.heard(location)
         val accepted = accumulator.add(TrackPoint(location.latitude, location.longitude, location.elapsedRealtimeNanos / 1_000_000, location.accuracy))
         state.value = RecordingTrip(true, started, accumulator.distanceMetres, accumulator.maxKmh, accumulator.points,
             if (accepted) "Recording from phone GPS" else "Waiting for a better GPS signal…")

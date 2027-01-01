@@ -156,25 +156,26 @@ switched off separately.
 
 ```mermaid
 flowchart LR
-    A[Hold SOS 2 s, tile, or car signal] --> B[Countdown with sound: Cancel or Send now]
-    B -->|cancel| X[Nothing sent]
-    B --> C[SMS to chosen contacts with location]
+    A[Hold SOS 2 s, tile, or car signal] --> B[Countdown with sound: Cancel or Open it now]
+    B -->|cancel| X[Nothing opens]
+    B --> C[Messages app opens, filled in with location: you press Send]
     C --> D[Call: ambulance, 112, or a contact]
-    C --> E[New location by SMS while you move]
-    D --> F[I'm safe: tells everyone, stops]
+    C --> E[Offers a message with the new location when you have moved]
+    D --> F[I'm safe: offers a message to everyone, stops]
     E --> F
 ```
 
-- **Contacts:** up to five. Each can get the SMS, be called, or both. At the countdown you can
+- **Contacts:** up to five. Each can get the message, be called, or both. At the countdown you can
   switch from *everyone* to *just one person*.
 - **Message:** your words, a map link, accuracy, time, and the registration number if you allow.
-- **Live location:** there is no server, so it is sent as further SMS: when you have moved
-  200 m, at most every 2 minutes, for 30 minutes, or until "I'm safe". Normal SMS charges apply.
+- **New location:** there is no server. When you have moved 200 m the app says so and writes a new
+  message for you to send, until "I'm safe" or 30 minutes have passed. Normal SMS charges apply.
 - **Ambulance:** 108 or 112 opens the phone's dialer with the number filled in and you press
   call. Android does not let ordinary apps call emergency numbers by themselves. The app can
   ring your own contacts directly.
-- **Proof:** each contact shows waiting, sent, delivered or failed. Failed messages are retried.
-- **Practice mode** runs everything without sending.
+- **Proof:** the app cannot see whether the message was sent, and says so. It shows when it was
+  opened for each person.
+- **Practice mode** runs everything without opening a message.
 - **Starting by itself:** the original app reacts to an emergency message from the car. Its
   format is not confirmed, so this stays off until it is. The app will not guess a crash from
   the phone's movement. Google's own crash detection on Pixel phones does that and reached
@@ -182,8 +183,7 @@ flowchart LR
 
 | Android rule | What we do |
 | --- | --- |
-| Sending SMS is a restricted permission | Works when installed over USB. Installed from a file, the user must also choose "Allow restricted settings" |
-| Google Play limits SMS sending to a few kinds of app | The Play version opens the message ready to send unless Google approves automatic sending |
+| Play Protect stops downloads from the web that ask to read or receive SMS. Cheetah 0.6.1 asked to send them and was stopped for several people | No SMS permission since 0.6.2. The app opens the message and the user sends it |
 | Location cannot start from the background | Starting by itself needs "Allow all the time"; the button does not |
 | Screens over the lock screen need permission | Asked for during SOS setup |
 
@@ -274,8 +274,7 @@ Assistant: [App Actions](https://developer.android.com/develop/devices/assistant
 [press report on its removal](https://pc-tablet.com/google-retires-assistant-on-android-phones-as-gemini-takes-over-permanently/195289/).
 Android Auto: [IoT apps](https://developer.android.com/training/cars/apps/iot),
 [testing and unknown sources](https://developer.android.com/training/cars/testing).
-Emergency: [SEND_SMS](https://developer.android.com/reference/android/Manifest.permission#SEND_SMS),
-[Play SMS policy](https://support.google.com/googleplay/android-developer/answer/9047303),
+Emergency: [Play Protect, for developers](https://developers.google.com/android/play-protect/warning-dev-guidance),
 [ACTION_CALL](https://developer.android.com/reference/android/content/Intent#ACTION_CALL),
 [India's 112](https://112.gov.in/about),
 [108](https://en.wikipedia.org/wiki/108_(emergency_telephone_number)),

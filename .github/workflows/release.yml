@@ -1,11 +1,11 @@
 name: Release
 
-# Runs when a version tag such as v1.0.0 is pushed. Builds, tests and signs the app and
-# puts it on the Releases page. It stops when the signing key is missing or the tag does
-# not match the app's version, so a build signed for testing can never be published.
+# Started by hand on a version tag such as v1.0.0. Builds, tests and signs the app and puts
+# it on the Releases page. It stops when the signing key is missing, when the tag does not
+# match the app's version, and when the key is not the one people's copies are signed with:
+# Android would refuse such a file as an update.
 on:
-  push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -56,7 +56,7 @@ jobs:
           # The name stays the same in every release, so the download link never changes.
           cp app/build/outputs/apk/release/*-release.apk Cheetah.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs Cheetah.apk | tee signer.txt
-          if grep -q 'CN=Android Debug' signer.txt; then echo '::error::Signed with the test key.'; exit 1; fi
+          if ! grep -qi '7639aac9af6efca327497b034b41c03b8b21bdcadee3c087e67f679f1e600017' signer.txt; then echo '::error::Signed with another key than the released versions. Nobody could update to this.'; exit 1; fi
           sha256sum Cheetah.apk > Cheetah.apk.sha256
       - name: Publish
         env:

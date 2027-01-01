@@ -3,6 +3,8 @@ package org.opensense.app.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -125,6 +127,24 @@ fun Modifier.slides(value: Float, range: ClosedFloatingPointRange<Float>, steps:
         setProgress { target -> latest(target.coerceIn(range)); true }
     }.pointerInput(Unit) { detectTapGestures { latest(place(it.x, it.y, size.width, size.height)) } }
         .pointerInput(Unit) { detectHorizontalDragGestures { point, _ -> point.consume(); latest(place(point.position.x, point.position.y, size.width, size.height)) } }
+}
+
+/** A slider whose handle runs on a curve: from where it is [grab]bed the finger may go any way, also up and down, and need not stay on the line. */
+fun Modifier.slidesRound(value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, label: String, spoken: String, grab: (x: Float, y: Float, width: Int, height: Int) -> Boolean, at: (x: Float, y: Float, width: Int, height: Int) -> Float, held: (Boolean) -> Unit, change: (Float) -> Unit) = composed {
+    val latest by rememberUpdatedState(change); val place by rememberUpdatedState(at); val near by rememberUpdatedState(grab); val hold by rememberUpdatedState(held)
+    semantics {
+        contentDescription = label; stateDescription = spoken
+        progressBarRangeInfo = ProgressBarRangeInfo(value, range, steps)
+        setProgress { target -> latest(target.coerceIn(range)); true }
+    }.pointerInput(Unit) { awaitEachGesture {
+        val down = awaitFirstDown(); if (!near(down.position.x, down.position.y, size.width, size.height)) return@awaitEachGesture
+        down.consume(); hold(true)
+        try {
+            latest(place(down.position.x, down.position.y, size.width, size.height))
+            while (true) { val point = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break; if (!point.pressed) { point.consume(); break }
+                if (point.position != point.previousPosition) { point.consume(); latest(place(point.position.x, point.position.y, size.width, size.height)) } }
+        } finally { hold(false) }
+    } }
 }
 
 /** Dialogs with a field to type in keep one width while you type. */

@@ -38,19 +38,22 @@ import kotlin.math.*
 @Composable private fun airTone(): Color { val t = LocalCar.current.target ?: return C.ink; val w = airWarmth(t); return if (w < .5f) lerp(C.ice, C.ink, w * 2) else lerp(C.ink, C.amber, w * 2 - 1) }
 
 @Composable internal fun TempDial(model: OpenSenseViewModel) {
-    val car = LocalCar.current; val tone = airTone(); val c = C; val can = climateReady() && car.v.climate?.target != null
-    val part by animateFloatAsState((((car.target ?: 17.0) - 17) / 15).coerceIn(0.0, 1.0).toFloat(), label = "dial")
-    Box(Modifier.fillMaxWidth().aspectRatio(342f / DIAL_HIGH).then(if (can) Modifier.slides((car.target ?: 22.0).toFloat(), 17f..32f, 29, "Temperature", "${car.target?.one()} degrees", { x, y, w, h ->
-        val dx = x - w / 2f; val dy = h * DIAL_BASE / DIAL_HIGH - y; val far = hypot(dx, dy) / (w * DIAL_ROUND / 342)
-        if (far < .62f || far > 1.4f || dy < -h * .1f) Float.NaN else (1 - (atan2(dy.coerceAtLeast(0f), dx) / PI.toFloat())) * 15 + 17
-    }) { if (!it.isNaN()) model.actions.temperature((it * 2).roundToInt() / 2.0) } else Modifier)) {
+    val car = LocalCar.current; val tone = airTone(); val c = C; val can = climateReady() && car.v.climate?.target != null; val touch = androidx.compose.ui.platform.LocalHapticFeedback.current
+    // Under the finger the dial follows at once; the car is told when the finger rests, and answers in its own time.
+    var finger by remember { mutableStateOf<Double?>(null) }; val target = finger ?: car.target
+    val eased by animateFloatAsState((((target ?: 17.0) - 17) / 15).coerceIn(0.0, 1.0).toFloat(), if (finger != null) androidx.compose.animation.core.spring(stiffness = 1_800f) else androidx.compose.animation.core.spring(), label = "dial"); val part = eased
+    val thumb by animateFloatAsState(if (finger != null) 18f else 14f, label = "thumb")
+    Box(Modifier.fillMaxWidth().aspectRatio(342f / DIAL_HIGH).then(if (can) Modifier.slidesRound((target ?: 22.0).toFloat(), 17f..32f, 29, "Temperature", "${target?.one()} degrees",
+        grab = { x, y, w, h -> val far = hypot(x - w / 2f, h * DIAL_BASE / DIAL_HIGH - y) / (w * DIAL_ROUND / 342); far in .55f..1.6f },
+        at = { x, y, w, h -> val up = h * DIAL_BASE / DIAL_HIGH - y; (1 - (atan2(up.coerceAtLeast(0f), x - w / 2f) / PI.toFloat())) * 15 + 17 },
+        held = { if (!it) finger = null }) { val next = (it * 2).roundToInt() / 2.0; if (next != (finger ?: car.target)) { touch.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick); model.actions.temperature(next) }; finger = next } else Modifier)) {
         Canvas(Modifier.fillMaxSize()) {
             val u = size.width / 342f; val middle = Offset(size.width / 2, DIAL_BASE * u); val r = DIAL_ROUND * u; val stroke = Stroke(9 * u, cap = StrokeCap.Round); val box = Size(r * 2, r * 2); val corner = middle - Offset(r, r)
             drawArc(c.line, 180f, 180f, false, corner, box, style = stroke)
-            if (car.target != null) { drawArc(if (can) tone else c.muted, 180f, 180f * part, false, corner, box, style = stroke); val a = PI * (1 - part); drawCircle(c.ink, 13 * u, middle + Offset((r * cos(a)).toFloat(), -(r * sin(a)).toFloat())) }
+            if (target != null) { drawArc(if (can) tone else c.muted, 180f, 180f * part, false, corner, box, style = stroke); val a = PI * (1 - part); drawCircle(c.ink, thumb * u, middle + Offset((r * cos(a)).toFloat(), -(r * sin(a)).toFloat())) }
         }
         Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) { Outside()
-            Big(car.target?.one() ?: "—", 58, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, if (car.waits(Control.TEMPERATURE)) C.muted else C.ink, align = TextAlign.Center, max = 1) }
+            Big(target?.one() ?: "—", 58, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, if (finger == null && car.waits(Control.TEMPERATURE)) C.muted else C.ink, align = TextAlign.Center, max = 1) }
         RoundBtn(Ic.MINUS, "Cooler", Modifier.align(Alignment.BottomStart), 52.dp, enabled = can) { model.actions.warmer(-.5) }
         RoundBtn(Ic.PLUS, "Warmer", Modifier.align(Alignment.BottomEnd), 52.dp, enabled = can) { model.actions.warmer(.5) }
     }

@@ -5,20 +5,20 @@
 [![Android checks](https://github.com/Marshmellow31/Cheetah/actions/workflows/android.yml/badge.svg)](https://github.com/Marshmellow31/Cheetah/actions/workflows/android.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-An independent, native Android research preview for Mahindra XUV500 owners. One 3D car stays on screen and shows what is happening: open doors, low tyres, airflow, lights. Phones and tablets, upright and sideways.
+An independent, native Android app for Mahindra XUV500 owners. One 3D car stays on screen and shows what is happening: open doors, low tyres, airflow, lights. Phones and tablets, upright and sideways.
 
 Cheetah was first called OpenSense, so its package name is still `org.opensense.app`. It is unofficial and is not affiliated with Mahindra or the original BlueSense developers.
 
-**Status: 0.6.1 · preview.** The aim is a free, maintainable replacement
-for compatible XUV500 BlueSense installations. The current APK is a functional
-experimental compatibility build for the newer BlueSense protocol, with
-APK-derived status decoding and supported media/climate commands.
+**Status: 0.6.2 · stable release.** A free, maintainable replacement for the newer
+BlueSense app on compatible XUV500s, with live readings, media and climate.
 **It connects to a real 2018 XUV500 W7 since 29 December 2026 and shows its readings.** Other
 cars are unconfirmed; see [which XUV500 has what](docs/compatibility.md).
 
 **Car health is beta.** It did not work when tried in that car and is still being tested.
 
-**Download:** [Cheetah 0.6.1 preview for Android 8 and newer](https://github.com/Marshmellow31/Cheetah/releases/tag/v0.6.1-dev).
+**Download:** [Cheetah.apk for Android 8 and newer](https://github.com/Marshmellow31/Cheetah/releases/latest/download/Cheetah.apk),
+always the newest version. To update, open the new file: it installs over 0.6.0 and later and keeps
+everything you saved. [What is new](https://github.com/Marshmellow31/Cheetah/releases/latest).
 
 ## Screenshots
 
@@ -58,10 +58,12 @@ proof. Neither original app was installed or executed during this investigation.
 - **Car:** range, economy, doors, lamps, wipers, tyres, warnings and a large drive view.
 - **Cabin:** climate (AC, econ, auto, recirculate, rear, fan, air direction, temperature) and
   media (sources, play, tracks, hold to run through a track, volume, bands, six stations).
+  The car can start on Bluetooth, or another source you choose, instead of the radio.
 - **Trips:** recorded GPS trips, EcoSense scores per driver.
 - **Garage:** fuel log, reminders by date or distance, papers, owner details, find my car,
   petrol nearby, favourite places, backup and restore.
-- **SOS:** a held button texts up to five people, or one, with your place, and again if you move.
+- **SOS:** a held button writes a message to up to five people, or one, with your place, and opens it
+  in your messages app. You press Send.
   Ambulance 108 and emergency 112 open in the dialer. It does not start by itself after a crash.
 - Notifications with your own limits, a widget, tiles and shortcuts.
 - A demo mode that answers like the car, always labelled.
@@ -173,18 +175,14 @@ a frame with a valid checksum and a known shape appears.
 garage records persist privately. Diagnostic events contain predefined codes and
 timestamps, are capped at 100 entries, and stay in memory. The last 40 connection
 attempts are kept in private storage as reasons, counts and message kinds, never
-contents. Nothing leaves the phone unless you allow optional code-only
-connection reports (asked once on first launch, off until you tap Allow). There is
+contents. Nothing leaves the phone by itself: the app has no internet permission. There is
 no account or analytics. For testing and returning useful feedback, follow the
 [first tester handoff](docs/tester-handoff.md).
 
 ## Get a development APK
 
-For the first experimental tester build, use the
-[GitHub prerelease](https://github.com/Marshmellow31/Cheetah/releases/tag/v0.1.0-dev)
-and follow the [tester handoff](docs/tester-handoff.md). Diagnostics are enabled
-automatically but must be captured before restarting the app. Physical head-unit
-compatibility is still unverified.
+To use the app, take the [released version](https://github.com/Marshmellow31/Cheetah/releases/latest)
+instead. A development APK is signed with another key, so it does not install over that one.
 
 Build locally using the instructions below, or open
 [Android checks in GitHub Actions](https://github.com/Marshmellow31/Cheetah/actions/workflows/android.yml).
@@ -266,7 +264,7 @@ authentication bypass and safety-critical ECU access are outside this project sc
 
 What the app does with your data: [PRIVACY.md](PRIVACY.md). How a release is made: [docs/releasing.md](docs/releasing.md).
 
-The app has no account or analytics. Its only network use is optional, code-only connection reports, sent only if you tap Allow on the first-launch prompt (event codes, app/Android version, phone model and a random resettable ID; never packets, Bluetooth names/addresses, VINs or location). See `workers/log-collector`.
+The app has no account, no analytics and no internet permission, so it cannot send anything by itself.
 Theme/profile and user-created garage records persist privately. Explicit parking
 location and user-started GPS trips also persist until removed; document links use
 user-granted provider access. Diagnostics contain enum codes/timestamps and exclude

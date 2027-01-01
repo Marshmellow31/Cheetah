@@ -9,6 +9,8 @@ enum class Look { DARK, LIGHT, PHONE }
 /** Preferences only. Never persists device identifiers, readings or location. */
 class SettingsStore(context: Context) {
     private val preferences = context.getSharedPreferences("opensense_settings", Context.MODE_PRIVATE)
+    /** Left by versions before 0.6.2, which could send connection reports. */
+    init { if (preferences.contains("install_id") || preferences.contains("share_diagnostics")) preferences.edit().remove("install_id").remove("share_diagnostics").apply() }
     var look: Look
         get() = Look.entries.find { it.name == preferences.getString("look", null) } ?: if (preferences.getBoolean("dark_theme", true)) Look.DARK else Look.LIGHT
         set(value) { preferences.edit().putString("look", value.name).apply() }
@@ -31,17 +33,15 @@ class SettingsStore(context: Context) {
     var autoPark: Boolean
         get() = preferences.getBoolean("auto_park", false)
         set(value) { preferences.edit().putBoolean("auto_park", value).apply() }
-    var shareDiagnostics: Boolean
-        get() = preferences.getBoolean("share_diagnostics", false)
-        set(value) { preferences.edit().putBoolean("share_diagnostics", value).apply() }
     /** Connect whenever this phone joins the car. */
     var autoConnect: Boolean
         get() = preferences.getBoolean("auto_connect", true)
         set(value) { preferences.edit().putBoolean("auto_connect", value).apply() }
-    /** Random, resettable, unrelated to the phone or vehicle. Created only once sharing is on. */
-    val installId: String
-        get() = preferences.getString("install_id", null) ?: java.util.UUID.randomUUID().toString().also { preferences.edit().putString("install_id", it).apply() }
-    fun resetInstallId() { preferences.edit().remove("install_id").apply() }
+    /** The source the car is put on when it starts, as the head unit's own number; null leaves it as it is. */
+    var startSource: Int?
+        get() = preferences.getInt("start_source", BLUETOOTH).takeIf { it in 0..5 }
+        set(value) { preferences.edit().putInt("start_source", value ?: -1).apply() }
+    private companion object { const val BLUETOOTH = 3 }
     var profile: VehicleProfile?
         get() = runCatching {
             // Older versions also offered Legacy BlueSense, which is no longer supported: ask again.

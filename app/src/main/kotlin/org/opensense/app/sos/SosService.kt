@@ -10,8 +10,6 @@ import android.media.AudioManager
 import android.media.ToneGenerator
 import android.net.Uri
 import android.os.*
-import android.telephony.SmsManager
-import android.telephony.SubscriptionManager
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,12 +22,13 @@ import org.opensense.core.sos.*
 import java.text.DateFormat
 import java.util.Date
 
-/** Asks chosen people for help by text message. Runs as a service so it carries on with the screen off. */
+/**
+ * Gets a message with the place ready for chosen people. The phone's own messages app sends it, when the user presses Send there:
+ * an app from the web that may send SMS by itself is blocked by Play Protect. Runs as a service so the place is still followed with the screen off.
+ */
 object Sos {
     internal val mutable = MutableStateFlow(SosState())
     val state = mutable.asStateFlow()
-    fun canText(context: Context) = context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY) &&
-        context.checkSelfPermission(android.Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
     /** @param only the phone number of the one person to tell, or null for everyone. */
     fun start(context: Context, practice: Boolean, only: String? = null) {
         if (state.value.active) return
@@ -41,8 +40,13 @@ object Sos {
     fun reset() { if (!state.value.active) mutable.value = SosState() }
     private fun tell(context: Context, action: String) { if (state.value.active) context.startService(Intent(context, SosService::class.java).setAction(action)) }
     fun clock(time: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(time))
-    /** The same message in the phone's own messages app, for when this app may not send by itself. */
-    fun compose(numbers: List<String>, text: String): Intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + numbers.joinToString(";") { Uri.encode(it) })).putExtra("sms_body", text).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    /** What to send now: the call for help first, and after that the new place. */
+    fun text(setup: SosSetup, plate: String): String = state.value.let { s -> if (s.moved && s.opened && s.place != null) SosMessages.moved(s.place!!, ::clock) else SosMessages.first(setup, s.place, plate, ::clock) }
+    /** The message in the phone's own messages app, ready to send. Samsung's separates numbers with commas. */
+    fun compose(numbers: List<String>, text: String): Intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + numbers.joinToString(if (Build.MANUFACTURER.equals("samsung", true)) "," else ";") { Uri.encode(it) })).putExtra("sms_body", text).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    /** The message was handed over for these people, with the place known now. */
+    fun opened(phones: Collection<String>) = mutable.update { s -> val now = System.currentTimeMillis()
+        s.copy(contacts = s.contacts.map { if (it.contact.phone in phones) it.copy(openedAt = now) else it }, told = s.place, toldAt = now, moved = false) }
 }
 
 class SosService : Service(), LocationListener {
@@ -54,8 +58,6 @@ class SosService : Service(), LocationListener {
     private var job: Job? = null
     private var setup = SosSetup(); private var plate = ""
     private var skip = false
-    /** The place in the last message that went out, and when. */
-    private var told: SosPlace? = null; private var toldAt = 0L
     private var tones: ToneGenerator? = null
     override fun onBind(intent: Intent?) = null
 
@@ -84,53 +86,15 @@ class SosService : Service(), LocationListener {
             repeat(10) { if (!skip) delay(100) }
             if (skip) break
         }
-        val started = System.currentTimeMillis()
-        told = Sos.state.value.place; toldAt = started
-        Sos.mutable.update { it.copy(phase = SosPhase.RUNNING, secondsLeft = 0, startedAt = started) }
-        people.indices.forEach { send(it, first()) }
+        Sos.mutable.update { it.copy(phase = SosPhase.RUNNING, secondsLeft = 0, startedAt = System.currentTimeMillis()) }
+        // The screen opens the messages app now. From here on only the place is watched.
         while (true) {
             show(); delay(1_000)
-            val now = System.currentTimeMillis(); val state = Sos.state.value
-            state.contacts.forEachIndexed { i, c ->
-                if (c.delivery == Delivery.FAILED && c.tries < SosUpdates.MAX_TRIES && now - c.changedAt >= SosUpdates.RETRY_GAP) send(i, first())
-            }
-            val place = state.place
-            if (place != null && (setup.autoResend || told == null) && SosUpdates.due(told, toldAt, state.startedAt, place, now)) {
-                told = place; toldAt = now
-                Sos.mutable.update { it.copy(updates = it.updates + 1) }
-                state.contacts.forEachIndexed { i, c -> if (c.delivery == Delivery.SENT || c.delivery == Delivery.DELIVERED) text(i, SosMessages.moved(place, Sos::clock), quiet = true) }
-            }
+            val state = Sos.state.value; val place = state.place ?: continue
+            if (state.opened && !state.moved && (setup.autoResend || state.told == null) && SosUpdates.due(state.told, state.toldAt, state.startedAt, place, System.currentTimeMillis())) Sos.mutable.update { it.copy(moved = true) }
         }
     }
-    private fun first() = SosMessages.first(setup, Sos.state.value.place, plate, Sos::clock)
-    private fun mark(index: Int, delivery: Delivery, tried: Boolean = false) = Sos.mutable.update { s ->
-        s.copy(contacts = s.contacts.mapIndexed { i, c -> if (i == index) c.copy(delivery = delivery, tries = c.tries + if (tried) 1 else 0, changedAt = System.currentTimeMillis()) else c })
-    }
-    private fun send(index: Int, body: String) { mark(index, Delivery.SENDING, tried = true); text(index, body, quiet = false) }
-    /** @param quiet further messages do not change what the first one achieved. */
-    private fun text(index: Int, body: String, quiet: Boolean) {
-        val state = Sos.state.value
-        if (state.practice) { if (!quiet) scope.launch { delay(900L + 500 * index); mark(index, Delivery.SENT); delay(900); mark(index, Delivery.DELIVERED) }; return }
-        if (!Sos.canText(this)) { if (!quiet) mark(index, Delivery.FAILED); return }
-        try {
-            val messages = messages(); val parts = messages.divideMessage(body)
-            fun report(what: String, part: Int) = if (quiet) null else PendingIntent.getBroadcast(this, index * 100 + part + if (what == "sent") 0 else 5_000,
-                Intent(this, SosReceiver::class.java).setAction("$what:${state.startedAt}").putExtra("index", index).putExtra("last", part == parts.lastIndex).putExtra("run", state.startedAt),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            messages.sendMultipartTextMessage(state.contacts[index].contact.phone, null, parts, ArrayList(parts.indices.map { report("sent", it) }), ArrayList(parts.indices.map { report("delivered", it) }))
-        } catch (_: Exception) { if (!quiet) mark(index, Delivery.FAILED) }
-    }
-    @Suppress("DEPRECATION") private fun messages(): SmsManager {
-        val chosen = SubscriptionManager.getDefaultSmsSubscriptionId()
-        if (Build.VERSION.SDK_INT >= 31) return getSystemService(SmsManager::class.java).let { if (chosen != SubscriptionManager.INVALID_SUBSCRIPTION_ID) it.createForSubscriptionId(chosen) else it }
-        return if (chosen != SubscriptionManager.INVALID_SUBSCRIPTION_ID) SmsManager.getSmsManagerForSubscriptionId(chosen) else SmsManager.getDefault()
-    }
-    private fun safe() {
-        val state = Sos.state.value
-        if (state.phase != SosPhase.RUNNING) return
-        state.contacts.forEachIndexed { i, c -> if (c.delivery == Delivery.SENT || c.delivery == Delivery.DELIVERED) text(i, SosMessages.safe(), quiet = true) }
-        finish(state.copy(phase = SosPhase.SAFE))
-    }
+    private fun safe() { val state = Sos.state.value; if (state.phase == SosPhase.RUNNING) finish(state.copy(phase = SosPhase.SAFE)) }
     private fun finish(end: SosState) {
         job?.cancel(); job = null
         Sos.mutable.value = end
@@ -170,7 +134,7 @@ class SosService : Service(), LocationListener {
         Notices.channels(this)
         val note = notification()
         val kinds = if (Build.VERSION.SDK_INT < 29) listOf(0) else listOfNotNull(ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION.takeIf { TripService.permitted(this) }, if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE else 0)
-        // Without location permission Android refuses a location service; a short one still gets the messages out.
+        // Without location permission Android refuses a location service; a short one still gets the message ready.
         return kinds.any { kind -> runCatching { if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION, note, kind) else startForeground(NOTIFICATION, note) }.isSuccess }
     }
     override fun onTimeout(startId: Int) { finish(Sos.state.value.copy(phase = SosPhase.SAFE)) }
@@ -180,32 +144,18 @@ class SosService : Service(), LocationListener {
         fun button(label: String, action: String) = Notices.action(label, PendingIntent.getService(this, action.hashCode(), Intent(this, SosService::class.java).setAction(action), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         val counting = state.phase != SosPhase.RUNNING
         val title = (if (state.practice) "Practice: " else "") + if (counting) "SOS in ${state.secondsLeft}" else "SOS is running"
-        val body = if (counting) "Messaging ${state.contacts.size.coerceAtLeast(1)} ${if (state.contacts.size == 1) "contact" else "contacts"} when this reaches zero" else "${state.reached} of ${state.contacts.size} reached"
+        val body = if (counting) "Your message opens when this reaches zero" else if (!state.opened) "Your message is ready. Open it and press Send." else if (state.moved) "You have moved. Send your new location?" else "Press Send in your messages app"
         return Notification.Builder(this, Notices.SOS).setSmallIcon(R.drawable.ic_launcher_monochrome).setContentTitle(title).setContentText(body)
             .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true).setOnlyAlertOnce(true).setColor(0xFFC9372C.toInt())
             .setContentIntent(Notices.open(this, if (counting) "count" else "running"))
-            .apply { if (counting) { addAction(button("Cancel", CANCEL)); addAction(button("Send now", NOW)) } else addAction(button("I’m safe", SAFE)) }.build()
+            .apply { if (counting) { addAction(button("Cancel", CANCEL)); addAction(button("Now", NOW)) } else {
+                if (!state.practice) addAction(Notices.action(if (state.opened) "New location" else "Open message", PendingIntent.getActivity(this@SosService, 77, Sos.compose(state.contacts.map { it.contact.phone }, Sos.text(setup, plate)), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)))
+                addAction(button("I’m safe", SAFE)) } }.build()
     }
     override fun onDestroy() {
         runCatching { getSystemService(LocationManager::class.java).removeUpdates(this) }
         tones?.release(); scope.cancel()
         if (Sos.state.value.active) Sos.mutable.value = SosState()
         super.onDestroy()
-    }
-}
-
-/** Hears from Android whether each text message left the phone and arrived. */
-class SosReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        val index = intent.getIntExtra("index", -1); val run = intent.getLongExtra("run", 0)
-        val arrived = intent.action?.startsWith("delivered") == true
-        val next = when { resultCode != Activity.RESULT_OK -> if (arrived) return else Delivery.FAILED; !intent.getBooleanExtra("last", false) -> return; arrived -> Delivery.DELIVERED; else -> Delivery.SENT }
-        Sos.mutable.update { s ->
-            if (s.startedAt != run || index !in s.contacts.indices) return@update s
-            val now = s.contacts[index]
-            // A late "sent" must not undo "delivered", nor hide that another part failed.
-            if (next == Delivery.SENT && now.delivery != Delivery.SENDING) return@update s
-            s.copy(contacts = s.contacts.mapIndexed { i, c -> if (i == index) c.copy(delivery = next, changedAt = System.currentTimeMillis()) else c })
-        }
     }
 }

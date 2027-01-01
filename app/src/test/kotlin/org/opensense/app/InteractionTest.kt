@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.telephony.SmsManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.test.core.app.ApplicationProvider
@@ -18,12 +17,8 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 
-/** Robolectric keeps sent messages but cannot split a text into parts. */
-@org.robolectric.annotation.Implements(SmsManager::class) class SplittingSms : org.robolectric.shadows.ShadowSmsManager() {
-    @org.robolectric.annotation.Implementation fun divideMessage(text: String): ArrayList<String> = ArrayList(text.chunked(153))
-}
 /** Drags, holds and whole flows: what a single press does not show. */
-@org.robolectric.annotation.Config(sdk = [35], shadows = [SplittingSms::class]) class InteractionTest : OnScreen() {
+@org.robolectric.annotation.Config(sdk = [35]) class InteractionTest : OnScreen() {
     private fun vehicle() = model.hub.state.value.vehicle
     private fun tap(text: String) { compose.onAllNodes(hasClickAction() and (hasText(text) or hasContentDescription(text)))[0].apply { runCatching { performScrollTo() } }.performClick(); settle() }
     private fun shows(text: String) = compose.onAllNodes(hasText(text, substring = true) or hasContentDescription(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
@@ -33,6 +28,11 @@ import org.robolectric.android.controller.ServiceController
         assertEquals("the top of the dial is the middle of 17 to 32", 24.5, vehicle().climate!!.target!!, .5)
         compose.onNodeWithContentDescription("Temperature").performTouchInput { val r = width * 110 / 342f; val y = height * 124 / 136f; swipe(Offset(width / 2f, y - r), Offset(width / 2f + r * .92f, y - r * .39f), 400) }; settle()
         assertTrue("dragged to ${vehicle().climate!!.target}", vehicle().climate!!.target!! > 28)
+        // Near its ends the dial runs up and down, where a drag was once not noticed at all.
+        compose.onNodeWithContentDescription("Temperature").performTouchInput { val r = width * 110 / 342f; val y = height * 124 / 136f; swipe(Offset(width / 2f - r, y - 2), Offset(width / 2f - r * .97f, y - r * .24f), 300) }; settle()
+        assertEquals("straight up from the cold end", 18.2, vehicle().climate!!.target!!, .6)
+        compose.onNodeWithContentDescription("Temperature").performTouchInput { val r = width * 110 / 342f; val y = height * 124 / 136f; down(Offset(width / 2f, y - r)); moveTo(Offset(width / 2f + r * .2f, y - r * .1f)); moveTo(Offset(width / 2f + r * 1.5f, y - 1)); up() }; settle()
+        assertEquals("off the line, still held", 32.0, vehicle().climate!!.target!!, .1)
         (1..7).forEach { tap("Fan $it"); assertEquals(it, vehicle().climate!!.fanLevel) }; tap("Fan off"); assertEquals(0, vehicle().climate!!.fanLevel)
         listOf("Face", "Both", "Feet", "Feet, glass", "Glass").forEachIndexed { i, name -> tap(name); assertEquals(name, i + 1, vehicle().climate!!.mode) }
         fun all() = vehicle().climate!!.let { listOf(it.ac, it.auto, it.econ, it.recirculate, it.rear) }
@@ -100,24 +100,54 @@ import org.robolectric.android.controller.ServiceController
     private fun service(): ServiceController<SosService> { val intent = generateSequence { shadowOf(app).nextStartedService }.first { it.component?.className == SosService::class.java.name }; return Robolectric.buildService(SosService::class.java, intent).create().startCommand(0, 1) }
     private fun pass(running: ServiceController<SosService>) { generateSequence { shadowOf(app).nextStartedService }.filter { it.component?.className == SosService::class.java.name }.toList().forEach { running.withIntent(it).startCommand(0, 2) }; settle() }
     private fun seconds(n: Int) = repeat(n) { settle(1_000) }
-    private fun ready() { shadowOf(app).grantPermissions(Manifest.permission.SEND_SMS); shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_TELEPHONY, true); open(phone); shadowOf(app).clearStartedServices() }
-    /** The one the app itself uses. */
-    private fun texts() = shadowOf(app.getSystemService(SmsManager::class.java))
+    private fun ready() { open(phone); shadowOf(app).clearStartedServices(); while (shadowOf(app).nextStartedActivity != null) Unit }
+    /** The next message handed to the phone's messages app, if any. */
+    private fun message(): Intent? = generateSequence { shadowOf(app).nextStartedActivity }.firstOrNull { it.action == Intent.ACTION_SENDTO }
     private fun hold(millis: Long) { val button = compose.onNodeWithContentDescription("SOS. Hold for two seconds"); compose.mainClock.autoAdvance = false; button.performTouchInput { down(center) }
         repeat((millis / 100).toInt()) { shadowOf(android.os.Looper.getMainLooper()).idle(); compose.mainClock.advanceTimeBy(100) }; shadowOf(android.os.Looper.getMainLooper()).idle(); runCatching { button.performTouchInput { up() } }; compose.mainClock.advanceTimeBy(100); compose.mainClock.autoAdvance = true; settle(300) }
 
-    @Test fun sosNeedsAFullHoldThenTextsEveryone() { ready(); go("sos")
+    @Test fun sosNeedsAFullHoldThenOpensTheMessage() { ready(); go("sos")
         hold(500); assertNull("a short touch must not start it", shadowOf(app).peekNextStartedService()); assertTrue(shows("Too short"))
-        hold(2_300); val s = service(); settle(); assertEquals(SosPhase.COUNTDOWN, Sos.state.value.phase); assertTrue(shows("will get")); assertNull(texts().lastSentMultipartTextMessageParams)
+        hold(2_300); val s = service(); settle(); assertEquals(SosPhase.COUNTDOWN, Sos.state.value.phase); assertTrue(shows("You press Send")); assertNull(message())
         shoot("sos-count"); seconds(13); assertEquals(SosPhase.RUNNING, Sos.state.value.phase); shoot("sos-running")
-        assertEquals("both people were tried", listOf(1, 1), Sos.state.value.contacts.map { it.tries }); val last = texts().lastSentMultipartTextMessageParams
-        assertEquals("+91 00000 00002", last.destinationAddress); val said = last.parts.joinToString(""); assertTrue(said, said.contains("I need help") && said.contains("MH 00 AA 0000"))
-        tap("I’m safe"); pass(s); assertEquals(SosPhase.SAFE, Sos.state.value.phase); shoot("sos-safe") }
+        val sent = message()!!; val to = android.net.Uri.decode(sent.dataString); assertTrue(to, to.startsWith("smsto:") && "+91 00000 00001" in to && "+91 00000 00002" in to)
+        val said = sent.getStringExtra("sms_body")!!; assertTrue(said, said.contains("I need help") && said.contains("MH 00 AA 0000")); assertNull("opened once, not again and again", message())
+        assertTrue("never claims it was sent", shows("Press Send in") && shows("can’t see whether it was sent")); compose.onAllNodes(hasClickAction() and hasText("Open"))[1].performClick(); settle(); assertEquals("smsto:+91 00000 00002", android.net.Uri.decode(message()!!.dataString))
+        tap("I’m safe"); pass(s); assertEquals(SosPhase.SAFE, Sos.state.value.phase); shoot("sos-safe"); tap("Tell them I’m safe"); assertTrue(message()!!.getStringExtra("sms_body")!!.contains("safe now")) }
+    @Test fun sosOffersTheNewPlaceAfterMoving() { ready(); go("sos"); hold(2_300); service(); seconds(13); message(); val here = org.opensense.core.sos.SosPlace(18.5, 73.8, 8f, System.currentTimeMillis())
+        Sos.mutable.value = Sos.state.value.copy(place = here); seconds(3); assertTrue("the first message had no place", shows("Send new location")); tap("Send new location"); val said = message()!!.getStringExtra("sms_body")!!; assertTrue(said, "I'm now here" in said && "18.50000,73.80000" in said); assertTrue(shows("Open it again")) }
     @Test fun sosToOnePersonOnly() { ready(); go("sos"); tap("Everyone"); assertTrue(shows("Only Contact one")); hold(2_300); service(); seconds(13)
-        assertEquals(listOf("Contact one"), Sos.state.value.contacts.map { it.contact.name }); assertEquals("+91 00000 00001", texts().lastSentMultipartTextMessageParams.destinationAddress) }
+        assertEquals(listOf("Contact one"), Sos.state.value.contacts.map { it.contact.name }); assertEquals("smsto:+91 00000 00001", android.net.Uri.decode(message()!!.dataString)) }
     @Test fun sosBackToEveryone() { ready(); go("sos"); tap("Everyone"); tap("Only Contact one"); assertTrue(shows("Everyone")); hold(2_300); service(); seconds(13); assertEquals(2, Sos.state.value.contacts.size) }
-    @Test fun cancellingTheCountdownSendsNothing() { ready(); go("sos"); hold(2_300); val s = service(); seconds(4); tap("Cancel"); pass(s); seconds(12)
-        assertEquals(SosPhase.IDLE, Sos.state.value.phase); assertNull(texts().lastSentMultipartTextMessageParams); assertTrue(shows("Hold for 2 seconds")) }
-    @Test fun practiceSendsNothing() { ready(); go("sosset"); tap("Practise without sending"); service(); seconds(14)
-        assertEquals(SosPhase.RUNNING, Sos.state.value.phase); assertTrue(shows("Practice")); assertNull(texts().lastSentMultipartTextMessageParams) }
+    @Test fun cancellingTheCountdownOpensNothing() { ready(); go("sos"); hold(2_300); val s = service(); seconds(4); tap("Cancel"); pass(s); seconds(12)
+        assertEquals(SosPhase.IDLE, Sos.state.value.phase); assertNull(message()); assertTrue(shows("Hold for 2 seconds")) }
+    @Test fun practiceOpensNothing() { ready(); go("sosset"); tap("Practise without sending"); service(); seconds(14)
+        assertEquals(SosPhase.RUNNING, Sos.state.value.phase); assertTrue(shows("Practice")); assertNull(message()) }
+
+    // ---- What the car starts with ----
+    @Test fun theStartingSoundCanBeChosen() { open(phone); val store = org.opensense.app.storage.SettingsStore(app); assertEquals("Bluetooth unless changed", 3, store.startSource); go("settings"); tap("Car starts with"); shoot("starts-with"); tap("USB"); assertEquals(1, store.startSource); assertTrue(shows("USB"))
+        tap("Car starts with"); tap("Whatever was on"); assertNull(store.startSource); assertTrue(shows("Whatever was on")) }
+
+    // ---- Updating from an older version ----
+    @Test fun theNewestVersionIsOneTapAway() { open(phone); go("settings"); while (shadowOf(app).nextStartedActivity != null) Unit; tap("Look for a new version"); assertEquals("https://github.com/Marshmellow31/Cheetah/releases/latest", shadowOf(app).nextStartedActivity.dataString) }
+    /** What 0.6.1 left on the phone, read by this version. */
+    @Test fun anUpdateKeepsWhatWasSaved() {
+        val old = app.getSharedPreferences("opensense_settings", 0)
+        old.edit().putString("look", "LIGHT").putBoolean("welcomed", true).putString("pressure_unit", "BAR").putString("variant", "W7").putBoolean("auto_connect", false).putBoolean("auto_park", true).putBoolean("share_diagnostics", true).putString("install_id", "x").commit()
+        val now = org.opensense.app.storage.SettingsStore(app)
+        assertEquals(org.opensense.app.storage.Look.LIGHT, now.look); assertTrue(now.welcomed); assertEquals(org.opensense.core.model.PressureUnit.BAR, now.pressureUnit); assertEquals("W7", now.profile!!.variant); assertFalse(now.autoConnect); assertTrue(now.autoPark)
+        assertFalse("what reports used is cleared", old.contains("install_id") || old.contains("share_diagnostics")) }
+    /** Android refuses an update with another name or a lower number. Every release since 0.6.0 must be replaceable. */
+    @Test fun thisVersionInstallsOverTheLastOne() { val info = app.packageManager.getPackageInfo(app.packageName, 0); assertEquals("org.opensense.app", info.packageName); assertTrue("${info.longVersionCode}", info.longVersionCode > 9) }
+
+    // ---- Speed and what the app may do ----
+    private fun fix(metresPerSecond: Float) = android.location.Location("gps").apply { latitude = 18.5; longitude = 73.8; accuracy = 5f; speed = metresPerSecond; time = System.currentTimeMillis(); elapsedRealtimeNanos = android.os.SystemClock.elapsedRealtimeNanos() }
+    private fun drive(metresPerSecond: Float) { shadowOf(app.getSystemService(android.location.LocationManager::class.java)).simulateLocation(fix(metresPerSecond)); settle(1_000) }
+    @Test fun theSpeedFollowsThePhoneEvenWithoutTheCar() { open(phone, demo = false); shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION); shadowOf(app.getSystemService(android.location.LocationManager::class.java)).setProviderEnabled("gps", true)
+        go("drive"); assertTrue(shows("Looking for GPS")); drive(.4f); assertTrue("standing still", compose.onAllNodes(hasText("0")).fetchSemanticsNodes().isNotEmpty()); listOf(10f to "36", 16.7f to "60", 25f to "90", 0f to "0").forEach { (speed, text) -> drive(speed); assertTrue("$speed m/s", compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()); if (text == "60") shoot("drive-gps") }
+        settle(9_000); assertTrue("an old speed is not kept", shows("Looking for GPS")); go("car"); assertNull(org.opensense.app.garage.PhoneSpeed.kmh.value) }
+    /** Play Protect stops a download from the web that asks for any of the first five, and without the last nothing can leave the phone. */
+    @Test fun theAppAsksForNothingThatBlocksItsInstallation() { val asks = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS or PackageManager.GET_SERVICES); val all = asks.requestedPermissions!!.toList()
+        listOf("SEND_SMS", "READ_SMS", "RECEIVE_SMS", "RECEIVE_MMS", "READ_CALL_LOG", "REQUEST_INSTALL_PACKAGES", "SYSTEM_ALERT_WINDOW", "INTERNET").forEach { assertFalse(it, "android.permission.$it" in all) }
+        asks.services!!.forEach { assertFalse(it.name, it.permission in listOf("android.permission.BIND_NOTIFICATION_LISTENER_SERVICE", "android.permission.BIND_ACCESSIBILITY_SERVICE")) } }
 }

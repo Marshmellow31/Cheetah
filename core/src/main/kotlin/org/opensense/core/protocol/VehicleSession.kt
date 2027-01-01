@@ -19,6 +19,8 @@ class VehicleSession(private val silence: Long = SILENCE_MILLIS, private val now
     @Volatile var celsius: Boolean? = null; private set
     /** When the car last answered the question for its health, 0 if never. */
     @Volatile var healthAt = 0L; private set
+    /** When an answer last came that is not built as the original expects, 0 if never. Its size is among the [shapes]. */
+    @Volatile var healthOddAt = 0L; private set
     private var runningSince = 0L
     private var topSuggested = 0
     /** How often each kind of message arrived, keyed by "ID/length". Contents are not kept. */
@@ -89,6 +91,8 @@ class VehicleSession(private val silence: Long = SILENCE_MILLIS, private val now
                 topSuggested = maxOf(topSuggested, raw[HealthItem.SUGGESTED]?.takeIf { it in 0..6 } ?: 0)
                 vehicle = vehicle.copy(health = LiveHealth(raw, runningSince != 0L && healthAt - runningSince >= SETTLE_MILLIS, topSuggested))
             }
+            // Of another size: not to be taken for one of the messages below that are known by their length only.
+            f.messageId == LiveHealth.ID -> healthOddAt = now()
             // Mirrors the original's length-based climate dispatch. The UI identifies all live
             // mappings as APK-derived/unconfirmed; never infer hardware fitment from this.
             p.size == 21 -> {

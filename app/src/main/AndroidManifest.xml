@@ -1,10 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <!-- No INTERNET: nothing can leave the phone. No SMS, notification or accessibility access: Play Protect blocks web downloads that ask for it. A test in InteractionTest keeps it so. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:remove="android:maxSdkVersion" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
-    <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
@@ -25,7 +24,6 @@
         <service android:name=".garage.TripService" android:exported="false" android:foregroundServiceType="location" />
         <service android:name=".vehicle.VehicleService" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <service android:name=".sos.SosService" android:exported="false" android:foregroundServiceType="location|shortService" />
-        <receiver android:name=".sos.SosReceiver" android:exported="false" />
         <service android:name=".TripTile" android:exported="true" android:label="@string/tile_trip" android:icon="@drawable/ic_go_route" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>

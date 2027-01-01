@@ -25,19 +25,23 @@ import kotlinx.coroutines.withContext
 import org.opensense.app.Notices
 import org.opensense.app.OpenSenseViewModel
 import org.opensense.app.garage.ReminderScheduler
-import org.opensense.app.storage.DiagnosticReporter
 import org.opensense.app.storage.Look
 import org.opensense.core.garage.WarningPreferences
 import org.opensense.core.model.PressureUnit
 import org.opensense.core.session.VehicleLink
 import kotlin.math.roundToInt
 
-@Composable internal fun SettingsScreen(model: OpenSenseViewModel) { val nav = LocalNav.current; val data by model.garage.data.collectAsStateWithLifecycle(); val demo by model.hub.demoRunning.collectAsStateWithLifecycle(); val context = LocalContext.current; var about by remember { mutableStateOf(false) }
+private val STARTS = listOf("Bluetooth" to 3, "USB" to 1, "iPod" to 0, "AUX" to 2, "CD" to 5, "Radio" to 4, "Whatever was on" to null)
+
+private const val NEWEST = "https://github.com/Marshmellow31/Cheetah/releases/latest"
+
+@Composable internal fun SettingsScreen(model: OpenSenseViewModel) { val nav = LocalNav.current; val data by model.garage.data.collectAsStateWithLifecycle(); val demo by model.hub.demoRunning.collectAsStateWithLifecycle(); val context = LocalContext.current; var about by remember { mutableStateOf(false) }; var starting by remember { mutableStateOf(false) }
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
     val high = if (LocalRoom.current.flat) 50.dp else 58.dp
     Page("Settings", panel = 420.dp) {
         Flow {
             LinkRow("Connection", if (model.autoConnect) "Automatic" else "By hand", high) { nav.go("link") }
+            Column { Line(); LinkRow("Car starts with", STARTS.first { it.second == model.startSource }.first, high) { starting = true } }
             Column { Line(); LinkRow("Notifications", "${data.warnings.on} on", high) { nav.go("notify") } }
             Column { Line(); LinkRow("SOS", if (data.sos.contacts.isEmpty()) "Not set up" else count(data.sos.contacts.size, "person", "people"), high) { nav.go("sosset") } }
             Column(Modifier.padding(vertical = 10.dp), Arrangement.spacedBy(10.dp)) { Txt("Look", size = 18)
@@ -49,10 +53,13 @@ import kotlin.math.roundToInt
             Column { Line(); ToggleRow("Demo mode", demo, "Sample values, always labelled", 18, high) { model.demo(it) } }
             Column { Line(); LinkRow("Back up and restore", height = high) { nav.go("backup") } }
             Column { Line(); LinkRow("Gemini and Android Auto", "Not yet", high) { about = true } }
+            // The app has no internet permission, so it cannot know this by itself. The browser shows the newest version, which installs over this one.
+            Column { Line(); LinkRow("Look for a new version", version, high) { context.tryStart(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(NEWEST))) } }
             Column { Line(); LinkRow("Mahindra’s website", height = high) { context.tryStart(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.mahindra.com/"))) } }
-            Txt("Cheetah $version. Made independently of Mahindra.", Modifier.padding(top = 10.dp), 14, color = C.muted)
+            Txt("Made independently of Mahindra.", Modifier.padding(top = 10.dp), 14, color = C.muted)
         }
     }
+    if (starting) Pick("When the car starts, play", STARTS.map { it.first }, STARTS.indexOfFirst { it.second == model.startSource }, { starting = false }) { model.startSource = STARTS[it].second }
     if (about) AlertDialog({ about = false }, { TextButton({ about = false }) { Txt("Close", weight = Bold, color = C.ice) } }, containerColor = C.card, title = { Txt("Gemini and Android Auto", size = 20, weight = Bold) }, text = { Txt("Both only work with apps installed from Google Play, at least from a private test track. Cheetah is installed from a file for now, so neither can see it yet.", color = C.muted, line = 1.45f) })
 }
 
@@ -97,8 +104,7 @@ import kotlin.math.roundToInt
             Column { Line(); if (car.setup.normal != null) ToggleRow("Car health (beta)", car.setup.on, "Asks your car for its own test readings", height = high) { v -> model.hub.changeHealth { it.copy(on = v) } } else LinkRow("Car health (beta)", when (car.setup.answered) { null -> "Set up"; true -> "Compare once"; false -> "Did not answer" }, high) { nav.go("health") } }
             if (link.received > 0) Column { Line(); Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { Txt("Messages", size = 17); Txt("%,d, %s damaged".format(link.received, if (link.rejected == 0) "none" else "${link.rejected}"), color = C.muted) } }
             if (car.near) Column { Line(); LinkRow("Units on the car’s displays", if (car.link.celsius == false) "US" else "Metric", high) { units = true } }
-            if (DiagnosticReporter.configured) Column { Line(); ToggleRow("Help improve Cheetah", model.shareDiagnostics, "Sends event codes and timing after each connection. Never names, addresses or places.", height = high) { model.shareDiagnostics = it } }
-            Column { Line(); LinkRow("Send a problem report", "", high) { context.shareText("Send the report", report(model, context.version(), link.received, link.rejected)) }; Txt("It holds no names, addresses or message contents.", size = 14, color = C.muted) }
+            Column { Line(); LinkRow("Send a problem report", "", high) { context.shareReport(model) }; Txt("It holds no names, addresses or message contents.", size = 14, color = C.muted) }
         }
         Row(Modifier.padding(horizontal = 24.dp).padding(top = 8.dp, bottom = if (flat) 12.dp else 20.dp), Arrangement.spacedBy(10.dp)) { if (link.inProgress) Btn("Disconnect", Modifier.weight(1f), Kind.SOFT, height = 52.dp) { model.hub.disconnect() } else Btn("Connect", Modifier.weight(1f), icon = Ic.BT, height = 52.dp) { nav.go("connect") }; Btn("Other device", Modifier.weight(1f), Kind.SOFT, height = 52.dp, onClick = choose) }
     }
@@ -106,7 +112,8 @@ import kotlin.math.roundToInt
     if (choosing) Devices(model) { choosing = false }
 }
 private fun android.content.Context.version() = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
-private fun report(model: OpenSenseViewModel, version: String, received: Int, rejected: Int) = buildString { appendLine("Cheetah $version connection report"); appendLine("Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MODEL}"); appendLine("received=$received rejected=$rejected"); model.history.lines.value.takeLast(15).forEach(::appendLine); model.log.events.value.takeLast(40).forEach { appendLine("${it.timeMillis.clock()} ${it.code.name.lowercase()}") } }
+internal fun android.content.Context.shareReport(model: OpenSenseViewModel) = model.connection.state.value.let { shareText("Send the report", report(model, version(), it.received, it.rejected)) }
+private fun report(model: OpenSenseViewModel, version: String, received: Int, rejected: Int) = buildString { appendLine("Cheetah $version connection report"); appendLine("Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MODEL}"); appendLine("received=$received rejected=$rejected"); model.history.lines.value.takeLast(15).forEach(::appendLine); model.connection.engine.present()?.let { appendLine("now $it") }; model.memory.health.value.answered.let { appendLine("health=" + when (it) { null -> "not asked"; true -> "answered"; false -> "silent" }) }; model.log.events.value.takeLast(40).forEach { appendLine("${it.timeMillis.clock()} ${it.code.name.lowercase()}") } }
 @Composable private fun Devices(model: OpenSenseViewModel, close: () -> Unit) { val nav = LocalNav.current; val context = LocalContext.current; val paired by model.connection.devices.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { model.connection.refreshPaired() }
     AlertDialog(close, { TextButton({ close(); context.tryStart(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }) { Txt("Pair a new one", weight = Bold, color = C.ice) } }, dismissButton = { TextButton(close) { Txt("Close", weight = Bold, color = C.muted) } }, containerColor = C.card, title = { Txt("Which one is your car?", size = 20, weight = Bold) },

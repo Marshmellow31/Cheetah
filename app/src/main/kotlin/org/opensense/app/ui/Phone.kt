@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import org.opensense.app.garage.PhoneSpeed
 import org.opensense.app.garage.TripService
 
 /** Everything the screens ask of the phone itself: permissions, other apps, place and direction. */
@@ -59,6 +60,18 @@ internal fun Context.petrolNearby() = tryStart(Intent(Intent.ACTION_VIEW, Uri.pa
         onPauseOrDispose { runCatching { manager.removeUpdates(listener) } }
     }
     return place
+}
+/** How fast the phone moves, followed while this is on screen. The first time it asks for Location, because the page is of no use without it. */
+@Composable internal fun rememberSpeed(ask: Boolean): Pair<Int?, (() -> Unit)?> {
+    val context = LocalContext.current; var allowed by remember { mutableStateOf(context.has(Manifest.permission.ACCESS_FINE_LOCATION)) }
+    val request = rememberAsk(*LOCATION) { allowed = context.has(Manifest.permission.ACCESS_FINE_LOCATION); if (!allowed) context.appSettings() }
+    val first = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { allowed = context.has(Manifest.permission.ACCESS_FINE_LOCATION) }
+    var asked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (ask && !allowed && !asked) { asked = true; first.launch(arrayOf(*LOCATION)) } }
+    LifecycleResumeEffect(allowed) { allowed = context.has(Manifest.permission.ACCESS_FINE_LOCATION); val end = PhoneSpeed.follow(context); onPauseOrDispose { end() } }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1_000); PhoneSpeed.forgetOld() } }
+    val speed by PhoneSpeed.kmh.collectAsState()
+    return speed to request.takeIf { !allowed }
 }
 /** Which way the top of the phone points, in degrees from true north; null without a compass. */
 @Composable internal fun rememberHeading(at: Location?): Float? {
