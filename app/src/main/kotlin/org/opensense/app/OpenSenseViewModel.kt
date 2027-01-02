@@ -46,6 +46,14 @@ class OpenSenseViewModel(application: Application) : AndroidViewModel(applicatio
     var autoConnect: Boolean get() = autoNow; set(value) { store.autoConnect = value; autoNow = value; if (value) hub.lookForCar() }
     private var startNow by mutableStateOf(store.startSource)
     var startSource: Int? get() = startNow; set(value) { store.startSource = value; startNow = value }
+    val habits = store.habits
+    fun changeHabits(change: org.opensense.core.control.Habits.() -> org.opensense.core.control.Habits) = store.changeHabits(change)
+    /** What "My usual" stands for. What is tried out in the demo never reaches the real car. */
+    private var demoUsual by mutableStateOf<org.opensense.core.control.ClimatePreset?>(null)
+    fun usual(h: org.opensense.core.control.Habits) = if (hub.demoRunning.value) demoUsual else h.usual
+    /** @return false while the car has not said everything that belongs to it. */
+    fun keepUsual(): Boolean { val now = org.opensense.core.control.ClimatePreset.of(hub.state.value.vehicle.climate) ?: return false
+        if (hub.demoRunning.value) demoUsual = now else changeHabits { copy(usual = now) }; return true }
     private var parkNow by mutableStateOf(store.autoPark)
     var autoPark: Boolean get() = parkNow; set(value) { store.autoPark = value; parkNow = value }
     private var profileNow by mutableStateOf(store.profile)

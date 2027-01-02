@@ -265,8 +265,7 @@ private class Field(val label: String, val value: String, val save: (String) -> 
     val save = rememberAsk(*LOCATION) { allowed = TripService.permitted(context); if (!allowed) model.said.tryEmit("Saving the place needs Location.") else if (!saving) scope.launch { saving = true; val fix = PhoneLocation.current(context)
         if (fix == null) model.said.tryEmit("No location yet. Turn on Location and try outside.") else model.save({ it.copy(parked = ParkedPlace(fix.latitude, fix.longitude, fix.accuracy, System.currentTimeMillis())) }) { model.said.tryEmit("Place saved, within ${fix.accuracy.toInt()} m") }; saving = false } }
     val look = rememberAsk(*LOCATION) { allowed = TripService.permitted(context) }
-    val always = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (context.has(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)) model.autoPark = true else { model.said.tryEmit("Choose “Allow all the time” so the place can be saved with Cheetah closed.") } }
-    var why by remember { mutableStateOf(false) }
+    val always = rememberAlways(model, "When your phone leaves the car, Cheetah looks once where you are.") { allowed = true; model.autoPark = true }
     Page(if (room.phone) "" else "Find my car", right = { if (spot != null) Btn(if (saving) "Saving…" else "Save this spot", kind = Kind.CARD, icon = Ic.PIN, height = 48.dp, size = 15, enabled = !saving, onClick = save) }) {
         val flat = room.flat; val spotted = spot != null
         val way: @Composable () -> Unit = {
@@ -283,13 +282,11 @@ private class Field(val label: String, val value: String, val save: (String) -> 
                 if (allowed) Btn("Walk there", Modifier.fillMaxWidth(), icon = Ic.NAV) { if (!context.walkTo(spot.latitude, spot.longitude)) model.said.tryEmit("No maps app is available.") } else Btn("Allow location", Modifier.fillMaxWidth(), onClick = look)
             } }
         val rest: @Composable () -> Unit = { Places(model, here, look); Line()
-            ToggleRow("Save the place by itself", model.autoPark, "When your phone leaves the car", height = 52.dp) { on -> if (!on) model.autoPark = false else if (android.os.Build.VERSION.SDK_INT < 29 && allowed || android.os.Build.VERSION.SDK_INT >= 29 && context.has(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)) model.autoPark = true else why = true } }
+            ToggleRow("Save the place by itself", model.autoPark, "When your phone leaves the car", height = 52.dp) { on -> if (on) always() else model.autoPark = false } }
         if (flat) { Spacer(Modifier.weight(1f)); Row(Modifier.padding(horizontal = 24.dp), Arrangement.spacedBy(36.dp)) { Column(Modifier.weight(1f), Arrangement.spacedBy(14.dp)) { way() }; Column(Modifier.weight(1f), Arrangement.spacedBy(12.dp)) { rest() } }; Spacer(Modifier.weight(1f)) }
         else { CarGap(if (spotted) 286.dp else 300.dp); Sheet(12.dp) { way(); rest() } }
     }
     if (forget) Confirm("Forget this place?", "The saved place and its note go away.", "Forget", { forget = false }) { model.save({ it.copy(parked = null) }) }
-    if (why) AlertDialog({ why = false }, { TextButton({ why = false; if (!allowed) look() else if (android.os.Build.VERSION.SDK_INT >= 29) always.launch(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION) }) { Txt("Continue", weight = Bold, color = C.ice) } }, dismissButton = { TextButton({ why = false }) { Txt("Not now", weight = Bold, color = C.muted) } }, containerColor = C.card, title = { Txt("Location, all the time", size = 20, weight = Bold) },
-        text = { Txt(if (allowed) "When your phone leaves the car, Cheetah is usually closed. To note the place at that moment it needs Location set to “Allow all the time”. It looks once, only then, and the place stays on this phone." else "First allow Location while using Cheetah. Then switch this on again to allow it all the time.", color = C.muted, line = 1.45f) })
 }
 /** Petrol, sharing where you are, and favourite places, as in the original's car finder. */
 @Composable private fun Places(model: OpenSenseViewModel, here: android.location.Location?, look: () -> Unit) { val data by model.garage.data.collectAsStateWithLifecycle(); val context = LocalContext.current; var all by remember { mutableStateOf(false) }; var naming by remember { mutableStateOf(false) }; var removing by remember { mutableStateOf<SavedPlace?>(null) }

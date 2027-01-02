@@ -48,7 +48,7 @@ abstract class OnScreen {
     private companion object { val pictures = HashMap<String, Bitmap>() }
     protected val phone = "w390dp-h844dp-port-440dpi"
     protected val layouts = listOf("phone" to phone, "land" to "w844dp-h390dp-land-440dpi", "tabp" to "w834dp-h1194dp-port-320dpi", "tabl" to "w1194dp-h834dp-land-320dpi")
-    protected val routes = listOf("welcome", "connect", "car", "doors", "tyres", "warnings", "climate", "media", "radio", "drive", "trips", "record", "trip:t1", "eco", "garage", "fuel", "fueladd", "reminders", "reminderadd", "papers", "owner", "find", "sos", "sosset", "settings", "notify", "link", "backup", "health", "healthcheck", "healthpart:engine", "healthpart:battery", "healthpart:brakes", "healthpart:fuel", "healthlist", "healthalerts", "healthproblem:example")
+    protected val routes = listOf("welcome", "connect", "car", "doors", "tyres", "warnings", "climate", "media", "radio", "drive", "trips", "record", "trip:t1", "eco", "garage", "fuel", "fueladd", "reminders", "reminderadd", "papers", "owner", "find", "sos", "sosset", "settings", "notify", "link", "backup", "health", "healthcheck", "healthpart:engine", "healthpart:battery", "healthpart:brakes", "healthpart:fuel", "healthlist", "healthalerts", "healthproblem:example", "habits:in", "habits:drive", "habits:out")
 
     /** Drawn beforehand from the app's own 3D commands, so the car stands where it will on a real screen. */
     protected fun still(shot: Shot, window: Window): Bitmap? = listOf("${window.name}-${if (shot == Shot.WARNINGS) "WHEEL_REAR_RIGHT" else shot.name}", "${window.name}-${shot.name}").map { File(stills, "$it.webp") }.firstOrNull(File::exists)?.let { f -> pictures.getOrPut(f.name) { BitmapFactory.decodeFile(f.path) } }

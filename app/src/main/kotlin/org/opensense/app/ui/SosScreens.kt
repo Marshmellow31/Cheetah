@@ -92,26 +92,25 @@ private const val AMBULANCE = "108"; private const val EMERGENCY = "112"
     // Opened once without another press; after that only when asked.
     LaunchedEffect(s.phase, s.startedAt) { if (s.phase == SosPhase.IDLE) nav.go("car") else if (s.phase == SosPhase.RUNNING && !s.opened) open(everyone) }
     DisposableEffect(Unit) { onDispose { Sos.reset() } }
-    Page(top = {}, panel = 420.dp) {
-        Column(Modifier.padding(horizontal = 24.dp).padding(top = 34.dp), Arrangement.spacedBy(10.dp)) {
-            if (s.practice) Txt("Practice: nothing is sent", weight = Bold, color = C.ice)
-            Big(when { over -> "Glad you’re safe"; s.moved -> "Send your\nnew location"; s.opened -> "Press Send in\nyour messages"; else -> "Your message\nis ready" }, 38, Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, line = 1.1f)
-            Txt(when { over -> if (s.opened) "Let them know too, so nobody keeps looking." else ""; s.opened -> "Cheetah can’t see whether it was sent. If in doubt, open it again or call."; else -> "Open it, then press Send." }, color = C.muted, line = 1.4f)
-        }
-        Column(Modifier.padding(horizontal = 24.dp).padding(top = 22.dp)) {
-            val row: @Composable (String, String, Color, (() -> Unit)?) -> Unit = { title, note, color, go -> Line(); Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Box(Modifier.size(12.dp).background(color, CircleShape))
-                Column(Modifier.weight(1f)) { Txt(title, size = 17, line = 1.3f); if (note.isNotEmpty()) Txt(note, size = 14, color = C.muted) }; if (go != null) Btn("Open", kind = Kind.SOFT, height = 48.dp, size = 15, onClick = go) } }
-            row(s.place?.let { "Location found, within ${it.accuracy.toInt()} metres" } ?: if (s.searching) "Finding your location" else "Location is off for Cheetah", s.place?.time?.clock() ?: "", if (s.place == null) C.amber else C.ice, null)
-            if (!over) s.contacts.forEach { c -> row(c.contact.name, if (c.openedAt > 0) "Message opened at ${c.openedAt.clock()}" else "Not opened yet", if (c.openedAt > 0) C.ink else C.line) { open(listOf(c.contact.phone)) } }
-        }
-        Push()
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 26.dp), Arrangement.spacedBy(10.dp)) {
-            if (over) { if (s.opened && !s.practice) Btn("Tell them I’m safe", Modifier.fillMaxWidth(), Kind.SOFT, Ic.MSG, 62.dp) { if (!context.tryStart(Sos.compose(everyone, SosMessages.safe()))) model.said.tryEmit("No messages app is available.") }; Btn("Back to my car", Modifier.fillMaxWidth(), height = 62.dp) { nav.go("car") } } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Btn(if (s.moved) "Send new location" else if (s.opened) "Open it again" else "Open message", Modifier.weight(1f), icon = Ic.MSG, height = 64.dp, size = 16) { open(everyone) }; Btn("Another app", Modifier.weight(1f), Kind.SOFT, Ic.SHARE, 64.dp, 16) { if (s.practice || context.shareText("Send it with", Sos.text(data.sos, data.owner.registration))) Sos.opened(everyone) } }
-                Btn("Call ambulance $AMBULANCE", Modifier.fillMaxWidth(), Kind.RED, Ic.PHONE, 72.dp, 20) { if (!context.dial(AMBULANCE)) model.said.tryEmit("This device has no dialer.") }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { first?.let { p -> Btn("Call ${p.name}", Modifier.weight(1f), Kind.SOFT, Ic.PHONE, 60.dp) { context.dial(p.phone) } }; Btn("I’m safe", Modifier.weight(1f), Kind.SOFT, Ic.CHECK, 60.dp) { Sos.safe(context) } }
-            }
-        }
+    val room = LocalRoom.current; val words = Sos.text(data.sos, data.owner.registration)
+    val head: @Composable () -> Unit = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (s.practice) Txt("Practice: nothing is sent", weight = Bold, color = C.ice)
+        Big(when { over -> "Glad you’re safe"; s.moved -> "Send your\nnew location"; s.opened -> "Press Send in\nyour messages"; else -> "Your message\nis ready" }, if (room.flat) 30 else 38, Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, line = 1.08f)
+        Txt(when { over -> if (s.opened) "Let them know too, so nobody keeps looking." else ""; else -> (if (s.place != null) "It is written, with your place in it. " else if (s.searching) "It is written. Still finding your place. " else "") + if (s.opened) "Cheetah can’t see whether it was sent." else "Open it, then press Send." }, color = C.muted, line = 1.4f)
+        if (!over && s.place == null && !s.searching) Txt("Location is off for Cheetah, so your place is missing.", color = C.amber, line = 1.4f) } }
+    // The very words that are handed to the messages app.
+    val preview: @Composable () -> Unit = { Column(Modifier.fillMaxWidth().background(C.raised, RoundedCornerShape(24.dp, 24.dp, 6.dp, 24.dp)).padding(horizontal = 18.dp, vertical = if (room.flat) 10.dp else 14.dp).semantics(true) {}) { words.lines().filter { it.isNotBlank() }.forEachIndexed { i, line -> Txt(line, weight = if (i == 0) Bold else androidx.compose.ui.text.font.FontWeight.Normal, color = if (line.startsWith("http")) C.ice else C.ink, line = 1.4f, max = if (i == 0) 3 else 1) } } }
+    val people: @Composable ColumnScope.() -> Unit = { Rows(s.contacts.size, if (room.flat) 56.dp else 62.dp, 0.dp, if (room.flat) 1 else 3) { i -> val c = s.contacts[i]; Column { Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Face(c.contact.name, 42.dp)
+        Column(Modifier.weight(1f)) { Txt(c.contact.name, size = 17, weight = Medium, max = 1); Txt(if (c.openedAt > 0) "Opened at ${c.openedAt.clock()}" else "Not opened yet", size = 14, color = C.muted, max = 1) }; Btn("Open", kind = Kind.SOFT, height = 46.dp, size = 15) { open(listOf(c.contact.phone)) } }; Line() } } }
+    val keys: @Composable () -> Unit = { val low = room.flat; if (over) { if (s.opened && !s.practice) Btn("Tell them I’m safe", Modifier.fillMaxWidth(), Kind.SOFT, Ic.MSG, 62.dp) { if (!context.tryStart(Sos.compose(everyone, SosMessages.safe()))) model.said.tryEmit("No messages app is available.") }; Btn("Back to my car", Modifier.fillMaxWidth(), height = 62.dp) { nav.go("car") } } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Btn(if (s.moved) "Send new location" else if (s.opened) "Open it again" else "Open message", Modifier.weight(1f), icon = Ic.MSG, height = if (low) 54.dp else 62.dp, size = 16) { open(everyone) }; Btn("WhatsApp, other", Modifier.weight(1f), Kind.SOFT, Ic.SHARE, if (low) 54.dp else 62.dp, 16) { if (s.practice || context.shareText("Send it with", words)) Sos.opened(everyone) } }
+        Btn("Call ambulance $AMBULANCE", Modifier.fillMaxWidth(), Kind.RED, Ic.PHONE, if (low) 62.dp else 76.dp, 20) { if (!context.dial(AMBULANCE)) model.said.tryEmit("This device has no dialer.") }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { first?.let { p -> Btn("Call ${p.name}", Modifier.weight(1f), Kind.SOFT, height = if (low) 52.dp else 58.dp) { context.dial(p.phone) } }; Btn("I’m safe", Modifier.weight(1f), Kind.SOFT, Ic.CHECK, if (low) 52.dp else 58.dp) { Sos.safe(context) } } } }
+    if (room.beside) Row(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 14.dp), Arrangement.spacedBy(32.dp), Alignment.CenterVertically) { Column(Modifier.weight(1f), Arrangement.spacedBy(if (room.flat) 10.dp else 20.dp)) { head(); if (!over) preview() }; Column(Modifier.weight(1f), Arrangement.spacedBy(10.dp)) { if (!over) people(); keys() } }
+    else Page(top = {}) {
+        Box(Modifier.padding(horizontal = 24.dp).padding(top = 30.dp)) { head() }
+        if (!over) { Box(Modifier.padding(horizontal = 24.dp).padding(top = 18.dp)) { preview() }; Column(Modifier.padding(horizontal = 24.dp).padding(top = 10.dp)) { people() } }
+        Push(); Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), Arrangement.spacedBy(10.dp)) { keys() }
     }
 }
 

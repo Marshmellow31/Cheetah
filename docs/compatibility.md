@@ -15,7 +15,7 @@ reports for the rest. "?" means no source says so for certain.
 | Car | BlueSense | Climate control | Tyre sensors | EcoSense | Connected Apps |
 | --- | --- | --- | --- | --- | --- |
 | 2015 to early 2018: W4 | No | No | No | No | No |
-| W6 | Yes | Yes | Reported without | Manual, from April 2017 | No |
+| W6 | ? (see below) | Yes | Reported without | Manual, from April 2017 | No |
 | W8 | Yes | Yes | Yes | Manual, from April 2017 | No |
 | W10 | Yes | Yes | Yes | Manual, from April 2017 | Yes |
 | April 2018 on: W3 | No | No | No | No | No |
@@ -26,6 +26,10 @@ reports for the rest. "?" means no source says so for certain.
 | G AT | Yes | Yes | Yes | No | ? |
 | 2020 BS6: W5 | No | No | No | No | No |
 | BS6 W7 / W9 / W11 (O) | Yes | Yes | From W9 | Manual on W7 and W9; W11 (O) ? | ? |
+
+Sources disagree on the 2015 to early 2018 W6: a 2016 press report gives it a 6-inch single-colour
+display, while the original app's store notes list EcoSense for it. Cheetah needs the colour
+touchscreen, so a W6 without one will not work.
 
 The app store text asks for infotainment software 7.0.0 or newer, and 9.0.0 for EcoSense. The
 first generation (2011 to 2014) used a different, older app and is not supported by Cheetah.

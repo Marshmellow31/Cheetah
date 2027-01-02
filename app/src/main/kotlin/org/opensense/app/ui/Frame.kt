@@ -58,7 +58,7 @@ import org.opensense.car3d.Window
 val LocalRoom = staticCompositionLocalOf<Room> { error("no room") }
 
 /** On a phone held sideways these take the whole width, in columns; the car steps aside so that nothing has to be scrolled. */
-val WHOLE = setOf("fuel", "fueladd", "reminders", "reminderadd", "papers", "owner", "find", "settings", "notify", "link", "backup", "sosset", "trip", "eco", "radio", "healthcheck", "healthlist", "healthalerts")
+val WHOLE = setOf("fuel", "fueladd", "reminders", "reminderadd", "papers", "owner", "find", "settings", "habits", "notify", "link", "backup", "sosset", "trip", "eco", "radio", "healthcheck", "healthlist", "healthalerts")
 /** Off in the tests that check the designed sizes, so a page that only fits because it was made smaller is found. */
 internal var squeezing = true
 
@@ -160,11 +160,11 @@ private class PageFling(private val scroll: ScrollState, private val wide: Int) 
     }
 }
 /** SOS and Settings, in the same corner on every main screen. */
-@Composable fun Corner(modifier: Modifier = Modifier) = Row(modifier, Arrangement.spacedBy(8.dp)) {
+@Composable fun Corner(modifier: Modifier = Modifier, gear: Boolean = true) = Row(modifier, Arrangement.spacedBy(8.dp)) {
     val nav = LocalNav.current
     Box(Modifier.height(48.dp).widthIn(min = 66.dp).tap(CircleShape) { nav.go("sos") }.background(C.card).padding(horizontal = 14.dp), Alignment.Center) { Txt("SOS", size = 15, weight = Bold, color = C.red) }
     val here = nav.name == "settings"
-    RoundBtn(Ic.GEAR, "Settings", Modifier.semantics { selected = here }, back = if (here) C.raised else C.card) { nav.go("settings") }
+    if (gear) RoundBtn(Ic.GEAR, "Settings", Modifier.semantics { selected = here }, back = if (here) C.raised else C.card) { nav.go("settings") }
 }
 @Composable fun ColumnScope.Note(text: String, modifier: Modifier = Modifier) = Txt(text, modifier.padding(horizontal = 24.dp).padding(top = 14.dp, bottom = 26.dp), 14, color = C.muted, line = 1.4f)
 /** A sheet over the map or road, for the screens where the car is seen from above. */

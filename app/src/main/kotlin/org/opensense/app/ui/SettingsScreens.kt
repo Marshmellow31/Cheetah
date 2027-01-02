@@ -31,8 +31,6 @@ import org.opensense.core.model.PressureUnit
 import org.opensense.core.session.VehicleLink
 import kotlin.math.roundToInt
 
-private val STARTS = listOf("Bluetooth" to 3, "USB" to 1, "iPod" to 0, "AUX" to 2, "CD" to 5, "Radio" to 4, "Whatever was on" to null)
-
 private const val NEWEST = "https://github.com/Marshmellow31/Cheetah/releases/latest"
 
 @Composable internal fun SettingsScreen(model: OpenSenseViewModel) { val nav = LocalNav.current; val data by model.garage.data.collectAsStateWithLifecycle(); val demo by model.hub.demoRunning.collectAsStateWithLifecycle(); val context = LocalContext.current; var about by remember { mutableStateOf(false) }; var starting by remember { mutableStateOf(false) }
@@ -42,6 +40,7 @@ private const val NEWEST = "https://github.com/Marshmellow31/Cheetah/releases/la
         Flow {
             LinkRow("Connection", if (model.autoConnect) "Automatic" else "By hand", high) { nav.go("link") }
             Column { Line(); LinkRow("Car starts with", STARTS.first { it.second == model.startSource }.first, high) { starting = true } }
+            Column { Line(); LinkRow("Habits", "Get in, drive, get out", high) { nav.go("habits") } }
             Column { Line(); LinkRow("Notifications", "${data.warnings.on} on", high) { nav.go("notify") } }
             Column { Line(); LinkRow("SOS", if (data.sos.contacts.isEmpty()) "Not set up" else count(data.sos.contacts.size, "person", "people"), high) { nav.go("sosset") } }
             Column(Modifier.padding(vertical = 10.dp), Arrangement.spacedBy(10.dp)) { Txt("Look", size = 18)
@@ -136,5 +135,5 @@ private fun report(model: OpenSenseViewModel, version: String, received: Int, re
         }
     }
     found?.let { text -> Confirm("Replace what is here?", "Everything on this phone is replaced by the backup, except your papers.", "Replace", { found = null }) { val old = data.reminders; scope.launch { if (model.garage.restore(text)) { old.forEach { ReminderScheduler.cancel(context, it.id) }; model.garage.snapshot().reminders.forEach { ReminderScheduler.schedule(context, it) }; model.said.tryEmit("Your backup is back") } else model.said.tryEmit("That file is not a Cheetah backup.") } } }
-    if (wipe) Confirm("Delete everything?", "Fill-ups, trips, reminders, contacts, details and the last readings go from this phone. This cannot be undone.", "Delete everything", { wipe = false }) { model.save({ org.opensense.core.garage.GarageData() }) { data.reminders.forEach { ReminderScheduler.cancel(context, it.id) }; data.documents.map { it.uri }.distinct().forEach { runCatching { context.contentResolver.releasePersistableUriPermission(android.net.Uri.parse(it), Intent.FLAG_GRANT_READ_URI_PERMISSION) } }; model.memory.forget(); model.said.tryEmit("Everything is deleted") } }
+    if (wipe) Confirm("Delete everything?", "Fill-ups, trips, reminders, contacts, addresses, details and the last readings go from this phone. This cannot be undone.", "Delete everything", { wipe = false }) { model.save({ org.opensense.core.garage.GarageData() }) { data.reminders.forEach { ReminderScheduler.cancel(context, it.id) }; data.documents.map { it.uri }.distinct().forEach { runCatching { context.contentResolver.releasePersistableUriPermission(android.net.Uri.parse(it), Intent.FLAG_GRANT_READ_URI_PERMISSION) } }; model.memory.forget(); model.changeHabits { copy(usual = null, climate = false, directions = false, home = "", work = "") }; model.said.tryEmit("Everything is deleted") } }
 }

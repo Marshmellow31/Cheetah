@@ -62,6 +62,12 @@ class CarTest {
         for (tyre in Tyre.entries) { val pose = Shot.wheel(tyre, Window.PHONE).apply { glow(tyre) }; renderer.draw(pose, Camera(pose, 390, 844), 1.2f, 0f, true); File(folder, "PHONE-WHEEL_$tyre.json").writeText(gl.take()) }
         val hot = Shot.CAR.pose().apply { this[Pose.GLASS] = .55f; this[Pose.DEEP] = .8f; light(Organ.ENGINE); fault(Organ.ENGINE, stop = true) }; renderer.draw(hot, Camera(hot, 390, 844), 1.2f, 0f, true); File(folder, "PHONE-CAR_HOT.json").writeText(gl.take())
         listOf(Window.PHONE_SIDEWAYS to -.31f, Window.TABLET_SIDEWAYS to -.37f).forEach { (w, x) -> val dial = Shot.DRIVE.pose(w).apply { this[Pose.SHIFT_X] = x }; val (width, height) = if (w == Window.PHONE_SIDEWAYS) 844 to 390 else 1280 to 800; renderer.draw(dial, Camera(dial, width, height), 1.2f, 0f, true); File(folder, "$w-DRIVE_DIAL.json").writeText(gl.take()) }
+        // The same numbers as Move and live() in the app.
+        mapOf<String, Pose>("WAKE" to Shot.AWAY.pose().apply { hazards = true }, "RISE" to Shot.CAR.pose().apply { this[Pose.ROUND] = .44f; this[Pose.UP] = .12f; this[Pose.DISTANCE] = 7.3f; this[Pose.HEADLAMPS] = 1f; this[Pose.TAIL_LAMPS] = .7f },
+            "TURN" to Shot.CAR.pose().apply { this[Pose.ROUND] = 2.44f; this[Pose.UP] = .16f }, "DARK" to Shot.AWAY.pose().apply { this[Pose.ROUND] = 2.44f; this[Pose.UP] = .16f },
+            "RIGHT" to Shot.CAR.pose().apply { open(Part.REAR_RIGHT, .85f); this[Pose.ROUND] = 1.15f; this[Pose.UP] = .24f; this[Pose.DISTANCE] *= 1.14f }, "LEFT" to Shot.CAR.pose().apply { open(Part.REAR_LEFT, .85f); this[Pose.ROUND] = -1.15f; this[Pose.UP] = .24f; this[Pose.DISTANCE] *= 1.14f },
+            "BACK" to Shot.CAR.pose().apply { open(Part.TAILGATE, .8f); this[Pose.ROUND] = 2.5f; this[Pose.UP] = .24f; this[Pose.DISTANCE] *= 1.2f }, "FAST" to Shot.DRIVE.pose().apply { this[Pose.UP] -= .05f; this[Pose.DISTANCE] += .8f; this[Pose.SPEED] = 90f })
+            .forEach { (name, pose) -> renderer.draw(pose, Camera(pose, 390, 844), .3f, 0f, true); File(folder, "PHONE-MOVE_$name.json").writeText(gl.take()) }
         val day = Shot.CAR.pose().apply { this[Pose.DAYLIGHT] = 1f }; renderer.draw(day, Camera(day, 390, 844), 1.2f, 0f, true); File(folder, "PHONE-DAY.json").writeText(gl.take())
     }
     private companion object { val SIZES = mapOf(Window.PHONE to (390 to 844), Window.PHONE_SIDEWAYS to (844 to 390), Window.TABLET to (834 to 1194), Window.TABLET_SIDEWAYS to (1194 to 834)) }

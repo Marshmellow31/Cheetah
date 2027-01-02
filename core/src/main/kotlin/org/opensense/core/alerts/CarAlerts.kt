@@ -6,7 +6,16 @@ import org.opensense.core.model.*
 enum class AlertKind { TYRE, RANGE, SPEED, DOOR, LIGHTS, SERVICE, HEALTH }
 /** @param urgent worth a sound even while driving. @param stop the car should not be driven on. */
 data class CarAlert(val key: String, val kind: AlertKind, val title: String, val detail: String, val urgent: Boolean = false, val wheel: Wheel? = null, val opening: Opening? = null,
-    val part: HealthPart? = null, val stop: Boolean = false)
+    val part: HealthPart? = null, val stop: Boolean = false) {
+    /** As it is said aloud while driving; null for what can wait until the car stands still. */
+    val aloud: String? get() = when (kind) {
+        AlertKind.SERVICE -> null
+        AlertKind.DOOR -> if (urgent) opening?.let { "${it.label} is open" } else null
+        AlertKind.SPEED -> title.replace("km/h", "kilometres an hour")
+        AlertKind.RANGE -> title.replace("km", "kilometres")
+        else -> title
+    }
+}
 
 /** What needs attention, most serious first. Only from readings that have arrived; a missing reading is never treated as fine or as a fault. */
 object CarAlerts {

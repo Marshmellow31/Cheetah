@@ -74,12 +74,25 @@ fun airColour(target: Double?): FloatArray { val warm = airWarmth(target)
 }
 /** 0 is cool, at everyday settings up to 23°; 1 is warm, from 28°. */
 fun airWarmth(target: Double?) = (((target ?: 23.0) - 23) / 5).coerceIn(0.0, 1.0).toFloat()
+/** Short moves of the car when the phone joins and leaves it. Each is a picture held for [millis], on its way to the next. */
+enum class Move(val millis: Long, val pace: Int) { /** Two blinks in the dark. */ WAKE(1_450, 650), /** Lights and paint come on and the camera steps nearer. */ RISE(1_700, 1_300), /** It turns away. */ TURN(1_300, 1_200), /** One blink. */ BLINK(750, 650), /** And dark. */ DARK(1_300, 900);
+    val next get() = when (this) { WAKE -> RISE; TURN -> BLINK; BLINK -> DARK; else -> null }
+    fun on(aim: Pose, window: Window): Pose = when (this) {
+        WAKE -> Shot.AWAY.pose(window).with { hazards = true }
+        RISE -> aim.with { this[Pose.ROUND] = .44f; this[Pose.UP] = .12f; this[Pose.DISTANCE] = 7.3f; this[Pose.HEADLAMPS] = 1f; this[Pose.TAIL_LAMPS] = .7f }
+        TURN, BLINK -> Shot.CAR.pose(window).with { this[Pose.ROUND] = 2.44f; this[Pose.UP] = .16f; hazards = this@Move == BLINK }
+        DARK -> Shot.AWAY.pose(window).with { this[Pose.ROUND] = 2.44f; this[Pose.UP] = .16f }
+    }.with { this[Pose.DAYLIGHT] = aim[Pose.DAYLIGHT] }
+}
 /** Puts what the car is doing right now onto the picture for a screen. */
 fun Pose.live(now: CarNow, shot: Shot, dark: Boolean, recordingSpeed: Float = 0f): Pose = with {
     if (!dark) this[Pose.DAYLIGHT] = 1f
     if (shot in setOf(Shot.CAR, Shot.DOORS, Shot.WARNINGS, Shot.GARAGE, Shot.TRIPS, Shot.TYRES)) now.open.forEach { open(it.part, if (it == Opening.TAILGATE || it == Opening.BONNET) .8f else .85f) }
     if (shot in setOf(Shot.CAR, Shot.DOORS, Shot.WARNINGS, Shot.TYRES, Shot.AWAY)) now.alerts.forEach { a -> a.wheel?.tyre?.let { glow(it) } }
     if (!now.near) return@with
+    // The camera comes round to the side where something stands open.
+    if (now.open.isNotEmpty() && (shot == Shot.CAR || shot == Shot.WARNINGS && now.alerts.firstOrNull()?.kind == AlertKind.DOOR)) { val right = now.open.any { it == Opening.FRONT_RIGHT || it == Opening.REAR_RIGHT }; val left = now.open.any { it == Opening.FRONT_LEFT || it == Opening.REAR_LEFT }
+        this[Pose.ROUND] = when { left && right -> if (Opening.BONNET in now.open) .5f else 2.5f; right -> 1.15f; left -> -1.15f; Opening.TAILGATE in now.open -> 2.5f; else -> .5f }; this[Pose.UP] = .24f; this[Pose.DISTANCE] *= if (Opening.TAILGATE in now.open) 1.2f else 1.14f }
     val faults = now.alerts.filter { it.part != null }
     if (shot.name.startsWith("HEALTH")) faults.forEach { fault(it.part!!.organ, it.stop) }
     // On the everyday picture only what is wrong shows through, and only then.
@@ -88,6 +101,8 @@ fun Pose.live(now: CarNow, shot: Shot, dark: Boolean, recordingSpeed: Float = 0f
     if (shot == Shot.CLIMATE) { this[Pose.FAN] = (now.fan ?: 0) / 7f; this[Pose.REAR] = if (now.rearAir) 1f else 0f }
     if (shot == Shot.MEDIA || shot == Shot.RADIO) this[Pose.SCREEN] = if (now.playing == false) .3f else 1f
     if (shot == Shot.DRIVE || shot == Shot.CAR) this[Pose.SPEED] = (now.v.speed ?: 0).toFloat()
+    // Behind the car the camera drops back and lower the faster it goes.
+    if (shot == Shot.DRIVE) { val fast = ((now.v.speed ?: 0) / 90f).coerceIn(0f, 1f); this[Pose.UP] -= .05f * fast; this[Pose.DISTANCE] += .8f * fast }
     if (shot == Shot.RECORD) this[Pose.SPEED] = recordingSpeed
     if (shot == Shot.CAR || shot == Shot.DOORS) if (now.v.parkLamp == 1) { this[Pose.HEADLAMPS] = 1f; this[Pose.TAIL_LAMPS] = 1f }
 }

@@ -41,9 +41,26 @@ internal fun Context.walkTo(latitude: Double, longitude: Double) = tryStart(Inte
 
 internal fun Context.driveTo(latitude: Double, longitude: Double) = tryStart(Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$latitude,$longitude")).setPackage("com.google.android.apps.maps")) ||
     tryStart(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$latitude,$longitude?q=$latitude,$longitude")))
+/** The way to an address, in the maps app. */
+internal fun Context.directionsTo(address: String) = Uri.encode(address).let { q -> tryStart(Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$q")).setPackage("com.google.android.apps.maps")) || tryStart(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$q"))) }
+internal fun Context.parkingNearby() = tryStart(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=parking")))
 /** Lets the maps app search round the phone itself, so no place has to be handed over. */
 internal fun Context.garagesNearby() = tryStart(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=car+repair")))
 internal fun Context.petrolNearby() = tryStart(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=petrol+pump")))
+
+/**
+ * Location "all the time", which Android only gives in its own settings and after the normal one. Says [reason] first.
+ * Nothing is asked when it is already there.
+ */
+@Composable internal fun rememberAlways(model: org.opensense.app.OpenSenseViewModel, reason: String, then: () -> Unit): () -> Unit {
+    val context = LocalContext.current; val latest by rememberUpdatedState(then); var why by remember { mutableStateOf(false) }
+    fun settled() { if (TripService.always(context)) latest() else model.said.tryEmit("It stays off until Location is set to “Allow all the time”.") }
+    val always = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { settled() }
+    val first = rememberAsk(*LOCATION) { if (TripService.permitted(context) && !TripService.always(context) && Build.VERSION.SDK_INT >= 29) always.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) else settled() }
+    if (why) androidx.compose.material3.AlertDialog({ why = false }, { androidx.compose.material3.TextButton({ why = false; first() }) { Txt("Continue", weight = Bold, color = C.ice) } }, dismissButton = { androidx.compose.material3.TextButton({ why = false }) { Txt("Not now", weight = Bold, color = C.muted) } }, containerColor = C.card,
+        title = { Txt("Location, all the time", size = 20, weight = Bold) }, text = { Txt("$reason At that moment Cheetah is usually closed, so Android asks for Location set to “Allow all the time”. What it finds stays on this phone.", color = C.muted, line = 1.45f) })
+    return { if (TripService.always(context)) latest() else why = true }
+}
 
 /** The phone's place while this is on screen, and not a moment longer. */
 @SuppressLint("MissingPermission") @Composable internal fun rememberPlace(allowed: Boolean): Location? {

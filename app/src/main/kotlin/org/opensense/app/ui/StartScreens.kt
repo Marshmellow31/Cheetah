@@ -19,20 +19,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.opensense.app.OpenSenseViewModel
 import org.opensense.core.session.VehicleLink
 
-@Composable internal fun WelcomeScreen(model: OpenSenseViewModel) {
-    var step by rememberSaveable { mutableIntStateOf(0) }; val nav = LocalNav.current
-    fun next() { if (step < 2) step++ else { model.welcomeDone(); nav.replace("connect") } }
-    val nearby = rememberAsk(*model.bluetooth.requiredPermissions()) { model.hub.lookForCar(); next() }; val notify = rememberAsk(*NOTIFY) { next() }; val place = rememberAsk(*LOCATION) { next() }
-    val (title, text, ask) = listOf(Triple("Find your car", "Nearby devices lets Cheetah see and join your car’s head unit. Nothing else is scanned.", nearby), Triple("Tell you things", "Notifications for tyres, range, reminders and SOS. You choose which.", notify),
-        Triple("Know where you parked", "Location is used for trips, your parked place and SOS. It stays on this phone.", place))[step]
-    Page(back = false, panel = 400.dp) {
-        CarGap(260.dp)
-        val low = LocalRoom.current.window == org.opensense.car3d.Window.PHONE_SIDEWAYS
-        Column(Modifier.padding(horizontal = 28.dp).padding(top = if (low) 14.dp else 0.dp, bottom = if (low) 0.dp else 24.dp), Arrangement.spacedBy(if (low) 14.dp else 20.dp)) {
-            Big(if (low) "Your car, on your phone" else "Your car,\non your phone", if (low) 30 else if (LocalRoom.current.beside) 38 else 46, Modifier.semantics { heading() }, line = 1.06f)
-            Row(Modifier.semantics(true) { contentDescription = "Step ${step + 1} of 3" }, Arrangement.spacedBy(6.dp)) { repeat(3) { Box(Modifier.weight(1f).height(3.dp).background(if (it <= step) C.ink else C.line, CircleShape)) } }
-            Column(Modifier.heightIn(min = if (low) 84.dp else 104.dp), Arrangement.spacedBy(8.dp)) { Txt(title, size = 22, weight = Bold); Txt(text, color = C.muted, line = 1.45f) }
-            Column { Btn("Allow", Modifier.fillMaxWidth(), height = 62.dp, size = 17, onClick = ask); Btn("Not now", Modifier.fillMaxWidth(), Kind.BARE, color = C.muted, height = 52.dp) { next() } }
+/** The first thing anyone sees: what the app may do, and that nothing leaves the phone. Location is asked for where it is first used. */
+@Composable internal fun WelcomeScreen(model: OpenSenseViewModel) { val nav = LocalNav.current; val room = LocalRoom.current; val low = room.flat
+    val start = rememberAsk(*model.bluetooth.requiredPermissions(), *NOTIFY) { model.welcomeDone(); nav.replace("connect"); model.hub.lookForCar() }
+    Page(back = false, panel = 410.dp, share = .54f) {
+        CarGap(150.dp)
+        Column(Modifier.fillMaxWidth().then(if (room.phone) Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, .22f to C.ground)) else Modifier).padding(horizontal = if (low) 20.dp else 24.dp).padding(top = if (low) 12.dp else 40.dp, bottom = if (low) 0.dp else 24.dp), Arrangement.spacedBy(if (low) 8.dp else 12.dp)) {
+            Big(if (low) "Nothing leaves your phone" else "Nothing leaves\nyour phone", if (low) 29 else if (room.beside) 38 else 40, Modifier.semantics { heading() }, line = 1.08f)
+            Txt("Cheetah has no internet access at all, so it can’t send anything, even by mistake.", size = if (low) 15 else 16, color = C.muted, line = 1.4f)
+            Column { listOf(Triple(Ic.BT, "Bluetooth", "Talks to your car, and only your car"), Triple(Ic.PIN, "Location", "Your speed, trips and parking. Asked when you first use them."), Triple(Ic.LOCK, "No account, no ads, no tracking", "Delete the app and everything is gone")).forEach { (icon, name, note) ->
+                Row(Modifier.fillMaxWidth().heightIn(min = if (low) 54.dp else 71.dp).padding(vertical = 4.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Glyph(icon, 26.dp, C.ice); Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { Txt(name, size = 17, weight = Medium, max = 1); Txt(note, size = 14, color = C.muted, max = 2) } }; Line() } }
+            Btn("Connect my car", Modifier.fillMaxWidth().padding(top = 2.dp), icon = Ic.BT, height = if (low) 52.dp else 60.dp, size = 17, onClick = start)
         }
     }
 }

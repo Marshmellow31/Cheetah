@@ -194,8 +194,9 @@ Google's published list of exceptions does not mention it. The new app also regi
 through Android's **companion device** feature, which is on that list: one system question,
 asked on the Connect screen. The present method stays as the second way.
 
-Automatic trip recording and automatic "parked here" use the same moment. Both need location
-"Allow all the time", so both are off until switched on.
+Automatic trip recording (since 0.7.0) and automatic "parked here" use the same moment. Both need location
+"Allow all the time", so both are off until switched on. Settings → Habits holds everything the app does
+by itself: when you get in, while you drive, when you get out.
 
 ## 9. Voice: Gemini
 

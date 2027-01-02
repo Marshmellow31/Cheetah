@@ -37,29 +37,40 @@ import kotlin.math.*
 /** The colour the chosen temperature feels like. */
 @Composable private fun airTone(): Color { val t = LocalCar.current.target ?: return C.ink; val w = airWarmth(t); return if (w < .5f) lerp(C.ice, C.ink, w * 2) else lerp(C.ink, C.amber, w * 2 - 1) }
 
-@Composable internal fun TempDial(model: OpenSenseViewModel) {
+/** The sizes of the dial, in parts of its own width: how high it is, where the middle of its circle lies and how large that is. */
+internal enum class Dial(val wide: Float, val high: Float, val base: Float, val round: Float, val stroke: Float, val thumb: Float, val number: Int, val key: Dp, val side: Dp) {
+    /** Large enough to be caught without looking. */
+    BIG(350f, 190f, 166f, 150f, 16f, 19f, 60, 54.dp, 52.dp), SMALL(342f, 136f, 124f, 110f, 9f, 14f, 58, 52.dp, 0.dp) }
+@Composable internal fun TempDial(model: OpenSenseViewModel, d: Dial = Dial.BIG) {
     val car = LocalCar.current; val tone = airTone(); val c = C; val can = climateReady() && car.v.climate?.target != null; val touch = androidx.compose.ui.platform.LocalHapticFeedback.current
     // Under the finger the dial follows at once; the car is told when the finger rests, and answers in its own time.
     var finger by remember { mutableStateOf<Double?>(null) }; val target = finger ?: car.target
     val eased by animateFloatAsState((((target ?: 17.0) - 17) / 15).coerceIn(0.0, 1.0).toFloat(), if (finger != null) androidx.compose.animation.core.spring(stiffness = 1_800f) else androidx.compose.animation.core.spring(), label = "dial"); val part = eased
-    val thumb by animateFloatAsState(if (finger != null) 18f else 14f, label = "thumb")
-    Box(Modifier.fillMaxWidth().aspectRatio(342f / DIAL_HIGH).then(if (can) Modifier.slidesRound((target ?: 22.0).toFloat(), 17f..32f, 29, "Temperature", "${target?.one()} degrees",
-        grab = { x, y, w, h -> val far = hypot(x - w / 2f, h * DIAL_BASE / DIAL_HIGH - y) / (w * DIAL_ROUND / 342); far in .55f..1.6f },
-        at = { x, y, w, h -> val up = h * DIAL_BASE / DIAL_HIGH - y; (1 - (atan2(up.coerceAtLeast(0f), x - w / 2f) / PI.toFloat())) * 15 + 17 },
+    val thumb by animateFloatAsState(if (finger != null) d.thumb + 4 else d.thumb, label = "thumb")
+    Box(Modifier.fillMaxWidth().aspectRatio(d.wide / d.high).then(if (can) Modifier.slidesRound((target ?: 22.0).toFloat(), 17f..32f, 29, "Temperature", "${target?.one()} degrees",
+        // Anywhere outside the number will do; the two buttons inside take their own touches.
+        grab = { x, y, w, h -> hypot(x - w / 2f, h * d.base / d.high - y) / (w * d.round / d.wide) > .52f },
+        at = { x, y, w, h -> val up = h * d.base / d.high - y; (1 - (atan2(up.coerceAtLeast(0f), x - w / 2f) / PI.toFloat())) * 15 + 17 },
         held = { if (!it) finger = null }) { val next = (it * 2).roundToInt() / 2.0; if (next != (finger ?: car.target)) { touch.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick); model.actions.temperature(next) }; finger = next } else Modifier)) {
         Canvas(Modifier.fillMaxSize()) {
-            val u = size.width / 342f; val middle = Offset(size.width / 2, DIAL_BASE * u); val r = DIAL_ROUND * u; val stroke = Stroke(9 * u, cap = StrokeCap.Round); val box = Size(r * 2, r * 2); val corner = middle - Offset(r, r)
+            val u = size.width / d.wide; val middle = Offset(size.width / 2, d.base * u); val r = d.round * u; val stroke = Stroke(d.stroke * u, cap = StrokeCap.Round); val box = Size(r * 2, r * 2); val corner = middle - Offset(r, r)
             drawArc(c.line, 180f, 180f, false, corner, box, style = stroke)
-            if (target != null) { drawArc(if (can) tone else c.muted, 180f, 180f * part, false, corner, box, style = stroke); val a = PI * (1 - part); drawCircle(c.ink, thumb * u, middle + Offset((r * cos(a)).toFloat(), -(r * sin(a)).toFloat())) }
+            if (target != null) { val color = if (can) tone else c.muted; drawArc(color, 180f, 180f * part, false, corner, box, style = stroke); val a = PI * (1 - part); val at = middle + Offset((r * cos(a)).toFloat(), -(r * sin(a)).toFloat()); drawCircle(c.ink, thumb * u, at); if (d == Dial.BIG) drawCircle(if (c.dark) lerp(color, c.ground, .25f) else color, 7 * u, at) }
         }
-        Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) { Outside()
-            Big(target?.one() ?: "—", 58, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, if (finger == null && car.waits(Control.TEMPERATURE)) C.muted else C.ink, align = TextAlign.Center, max = 1) }
-        RoundBtn(Ic.MINUS, "Cooler", Modifier.align(Alignment.BottomStart), 52.dp, enabled = can) { model.actions.warmer(-.5) }
-        RoundBtn(Ic.PLUS, "Warmer", Modifier.align(Alignment.BottomEnd), 52.dp, enabled = can) { model.actions.warmer(.5) }
+        Column(Modifier.align(Alignment.BottomCenter).padding(bottom = if (d == Dial.BIG) 2.dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) { Outside()
+            Big(target?.one() ?: "—", d.number, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, if (finger == null && car.waits(Control.TEMPERATURE)) C.muted else C.ink, align = TextAlign.Center, max = 1) }
+        RoundBtn(Ic.MINUS, "Cooler", Modifier.align(Alignment.BottomStart).padding(start = d.side, bottom = if (d == Dial.BIG) 12.dp else 0.dp), d.key, enabled = can) { model.actions.warmer(-.5) }
+        RoundBtn(Ic.PLUS, "Warmer", Modifier.align(Alignment.BottomEnd).padding(end = d.side, bottom = if (d == Dial.BIG) 12.dp else 0.dp), d.key, enabled = can) { model.actions.warmer(.5) }
     }
 }
-/** The dial, in parts of its own width of 342: how high, where the middle of the circle lies, and how large that is. */
-internal const val DIAL_HIGH = 136f; internal const val DIAL_BASE = 124f; internal const val DIAL_ROUND = 110f
+/** One tap for a whole setting. "My usual" keeps what is set now the first time, and again when it is held. */
+@Composable internal fun QuickRow(model: OpenSenseViewModel, modifier: Modifier = Modifier, height: Dp = 50.dp) { val car = LocalCar.current; val habits by model.habits.collectAsStateWithLifecycle(); val usual = model.usual(habits); val now = car.v.climate; val can = climateReady() && ClimatePreset.of(now) != null
+    var asked by remember { mutableStateOf<ClimatePreset?>(null) }; val busy = car.asked.waiting.keys.any { it < Control.REAR }; LaunchedEffect(asked, busy) { if (!busy && asked != null) { kotlinx.coroutines.delay(900); asked = null } }
+    fun keep() { model.said.tryEmit(if (model.keepUsual()) "Saved as your usual. Hold the button to change it." else "The car hasn’t told its settings yet.") }
+    Row(modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { listOf("Cool down" to ClimatePreset.COOL, "Clear glass" to ClimatePreset.CLEAR, "My usual" to usual).forEachIndexed { i, (name, want) ->
+        val on = can && want != null && (want == asked || asked == null && want.isSet(now)); val shape = RoundedCornerShape(height / 2)
+        Box(Modifier.weight(1f).height(height).clip(shape).background(if (on) C.ice else C.raised).combinedClickable(enabled = can, role = Role.Button, onLongClickLabel = if (i == 2) "Save what is set now" else null, onLongClick = if (i == 2) ({ keep() }) else null) { if (want == null) keep() else { asked = want; model.actions.climate(want) } }.semantics { selected = on }.padding(horizontal = 6.dp), Alignment.Center) { Txt(name, size = 15, weight = Bold, color = if (on) C.ground else if (can) C.ink else C.faint, max = 1) } } }
+}
 /** Shown only when the car sends it. */
 @Composable private fun Outside(modifier: Modifier = Modifier) { val car = LocalCar.current; car.v.climate?.outside?.takeIf { car.near }?.let { Txt("${it.whole()}° outside", modifier, 14, color = C.muted, max = 1) } }
 @Composable internal fun FanRow(model: OpenSenseViewModel) {
@@ -92,17 +103,17 @@ private val AIR = listOf(Vent(Airflow.FACE, "Face", "M29 9.5H17.5M20.8 6.2l-3.3 
         listOf(Triple("AC", ClimateSwitch.AC, car.wish(Control.AC, a?.ac)), Triple("Auto", ClimateSwitch.AUTO, car.wish(Control.AUTO, a?.auto)), Triple("Eco", ClimateSwitch.ECON, car.wish(Control.ECON, a?.econ)),
             Triple("Recirculate", ClimateSwitch.RECIRCULATE, car.wish(Control.RECIRCULATE, a?.recirculate)), Triple("Rear AC", ClimateSwitch.REAR, car.wish(Control.REAR, a?.rear))).forEach { (name, which, on) ->
             val lit = on == true && can; val color = if (lit) C.ground else if (can) C.ink else C.faint
-            Column(Modifier.weight(when (which) { ClimateSwitch.RECIRCULATE -> 1.42f; ClimateSwitch.REAR -> 1.14f; else -> 1f }).height(60.dp).clip(RoundedCornerShape(20.dp)).background(if (lit) C.ink else C.card).toggleable(on == true, enabled = can && on != null, role = Role.Switch) { if (which == ClimateSwitch.REAR) turning = it; model.actions.switch(which, it) }, Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+            Column(Modifier.weight(when (which) { ClimateSwitch.RECIRCULATE -> 1.42f; ClimateSwitch.REAR -> 1.14f; else -> 1f }).height(58.dp).clip(RoundedCornerShape(20.dp)).background(if (lit) C.ink else C.card).toggleable(on == true, enabled = can && on != null, role = Role.Switch) { if (which == ClimateSwitch.REAR) turning = it; model.actions.switch(which, it) }, Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                 Glyph(when (which) { ClimateSwitch.AC -> Ic.SNOW; ClimateSwitch.AUTO -> Ic.AUTO; ClimateSwitch.ECON -> Ic.LEAF; ClimateSwitch.RECIRCULATE -> Ic.RECIRC; ClimateSwitch.REAR -> Ic.REAR_AC }, 23.dp, color, 1.7f); Txt(name, size = 13, weight = Bold, color = color, max = 1) }
         }
     }
 }
-/** Climate or media: both always in plain sight, the chosen one filled in. */
+/** Climate or media: both always in plain sight, the chosen one filled in. The second also says what is on. */
 @Composable private fun CabinTabs(on: String, tight: Boolean = false) { val nav = LocalNav.current
     Row(Modifier.fillMaxWidth().height(if (tight) 58.dp else 76.dp).padding(start = if (tight) 0.dp else 16.dp, end = if (tight) 24.dp else 14.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).height(48.dp).background(C.card, CircleShape).padding(4.dp)) { listOf(Triple("climate", "Climate", Ic.FAN), Triple("media", "Media", Ic.MUSIC)).forEach { (id, name, icon) -> val chosen = id == on; val color = if (chosen) C.ground else C.ink
-            Row(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(if (chosen) C.ink else Color.Transparent).selectable(chosen, role = Role.Tab) { nav.go(id) }, Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Glyph(icon, 18.dp, color, 1.8f); Txt(name, size = 15, weight = Bold, color = color, max = 1) } } }
-        if (!tight) Corner()
+        Row(Modifier.weight(1f).height(48.dp).background(C.card, CircleShape).padding(4.dp)) { listOf(Triple("climate", "Climate", Ic.FAN), Triple("media", LocalCar.current.let { c -> if (c.playing == false) null else c.nowPlaying } ?: "Media", Ic.MUSIC)).forEach { (id, name, icon) -> val chosen = id == on; val color = if (chosen) C.ground else C.ink
+            Row(Modifier.weight(if (id == "media") 1f else .8f).semantics { if (id == "media") contentDescription = "Media" }.fillMaxHeight().clip(CircleShape).background(if (chosen) C.ink else Color.Transparent).selectable(chosen, role = Role.Tab) { nav.go(id) }, Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Spacer(Modifier.width(5.dp)); Glyph(icon, 18.dp, color, 1.8f); Txt(name, Modifier.weight(1f, fill = false).padding(end = 10.dp), 15, Bold, color, max = 1) } } }
+        if (!tight) Corner(gear = false)
     }
 }
 /** Said once at the top of controls that cannot work yet. */
@@ -112,8 +123,11 @@ private val AIR = listOf(Vent(Airflow.FACE, "Face", "M29 9.5H17.5M20.8 6.2l-3.3 
 }
 @Composable internal fun ClimateScreen(model: OpenSenseViewModel) { val room = LocalRoom.current
     when (room.window) {
-        Window.PHONE -> Page(top = { CabinTabs("climate") }) { CarGap(206.dp); Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 12.dp), Arrangement.spacedBy(12.dp)) { NeedsCar(); TempDial(model); FanRow(model); VentRow(model); SwitchRow(model); if (LocalCar.current.phase != Phase.AWAY) MediaBar(model, 58.dp) } }
-        Window.PHONE_SIDEWAYS -> Page(panel = 354.dp, top = { CabinTabs("climate", true) }) { Column(Modifier.padding(end = 24.dp), Arrangement.spacedBy(if (LocalCar.current.near) 8.dp else 3.dp)) { NeedsCar(); TempRow(model, if (LocalCar.current.near) 48 else 42); FanRow(model); VentRow(model); SwitchRow(model) } }
+        Window.PHONE -> Page(top = { CabinTabs("climate") }) { CarGap(if (LocalCar.current.phase == Phase.AWAY) 100.dp else 165.dp)
+            Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to Color.Transparent, .16f to C.ground)).padding(horizontal = 20.dp).padding(bottom = 14.dp), Arrangement.spacedBy(13.dp)) { NeedsCar(); TempDial(model); QuickRow(model); FanRow(model); VentRow(model); SwitchRow(model) } }
+        Window.PHONE_SIDEWAYS -> BoxWithConstraints(Modifier.fillMaxSize()) { val free = maxWidth - minOf(354.dp, maxWidth * .5f)
+            Page(panel = 354.dp, top = { CabinTabs("climate", true) }) { Column(Modifier.padding(end = 24.dp), Arrangement.spacedBy(if (LocalCar.current.near) 8.dp else 3.dp)) { NeedsCar(); TempRow(model, if (LocalCar.current.near) 48 else 42); FanRow(model); VentRow(model); SwitchRow(model) } }
+            QuickRow(model, Modifier.align(Alignment.BottomStart).width(free - 12.dp).padding(start = 4.dp, bottom = 16.dp), 48.dp) }
         else -> TabletCabin(model, room)
     }
 }
@@ -122,11 +136,11 @@ private val AIR = listOf(Vent(Airflow.FACE, "Face", "M29 9.5H17.5M20.8 6.2l-3.3 
     if (room.window == Window.TABLET) Page(wide = true, top = { Row(Modifier.fillMaxWidth().height(84.dp).padding(start = 44.dp, end = 28.dp), verticalAlignment = Alignment.CenterVertically) { Txt("Cabin", Modifier.weight(1f).semantics { heading() }, 24, Bold); Corner() } }) {
         CarGap(room.height * .42f)
         Row(Modifier.padding(horizontal = 44.dp).padding(bottom = 30.dp), Arrangement.spacedBy(60.dp)) {
-            Column(Modifier.weight(1f), Arrangement.spacedBy(20.dp)) { NeedsCar(); TempDial(model); FanRow(model); VentRow(model); SwitchRow(model) }
+            Column(Modifier.weight(1f), Arrangement.spacedBy(20.dp)) { NeedsCar(); TempDial(model); QuickRow(model); FanRow(model); VentRow(model); SwitchRow(model) }
             Column(Modifier.weight(1f), Arrangement.spacedBy(20.dp)) { SourceRow(model); Now(model, 60); PlayRow(model, 92.dp, 68.dp); VolumeSlab(model) }
         }
     } else Page(panel = 376.dp, top = { Row(Modifier.fillMaxWidth().padding(top = 22.dp, end = 28.dp), Arrangement.End) { Corner() } }) {
-        Column(Modifier.padding(end = 34.dp), Arrangement.spacedBy(14.dp)) { NeedsCar(); TempDial(model); FanRow(model); VentRow(model); SwitchRow(model); Line(); SourceRow(model); Now(model, 34); PlayRow(model, 64.dp, 56.dp); VolumeSlab(model, 50.dp) }
+        Column(Modifier.padding(end = 34.dp), Arrangement.spacedBy(14.dp)) { NeedsCar(); TempDial(model, Dial.SMALL); QuickRow(model, height = 48.dp); FanRow(model); VentRow(model); SwitchRow(model); Line(); SourceRow(model); Now(model, 34); PlayRow(model, 64.dp, 56.dp); VolumeSlab(model, 50.dp) }
     }
 }
 

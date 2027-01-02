@@ -45,7 +45,7 @@ class PinLabel(val pin: Pin, val text: String, val color: Color, val lift: Int, 
 val LocalStandIn = staticCompositionLocalOf<(@Composable (Shot, Window) -> Unit)?> { null }
 
 /** The one 3D car. It stays put while screens change over it; only its pose moves. */
-@Composable fun CarStage(stage: Stage, shot: Shot, window: Window, pose: Pose, shown: Boolean, labels: List<PinLabel>, modifier: Modifier = Modifier) {
+@Composable fun CarStage(stage: Stage, shot: Shot, window: Window, pose: Pose, shown: Boolean, labels: List<PinLabel>, modifier: Modifier = Modifier, millis: Int = 650) {
     val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(350), label = "car")
     var awake by remember { mutableStateOf(shown) }; var broken by remember { mutableStateOf(false) }
     val quiet = calm(); val standIn = LocalStandIn.current
@@ -59,7 +59,7 @@ val LocalStandIn = staticCompositionLocalOf<(@Composable (Shot, Window) -> Unit)
                 still = quiet
                 listener = object : CarView.Listener { override fun drawn(camera: Camera) { stage.camera = camera }; override fun failed() { broken = true } }
                 show(turned, jump = true)
-            } }, Modifier.fillMaxSize().semantics { contentDescription = "3D model of the car" }) { view -> view.setActive(awake); view.show(turned, if (stage.turned != 0f || stage.tilted != 0f) 260 else 650) }
+            } }, Modifier.fillMaxSize().semantics { contentDescription = "3D model of the car" }) { view -> view.setActive(awake); view.show(turned, if (stage.turned != 0f || stage.tilted != 0f) 260 else millis) }
         }
         if (shown && !broken) labels.forEach { label -> key(label.pin) { Tag(stage, label) } }
     }

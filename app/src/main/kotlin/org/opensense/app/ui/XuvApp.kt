@@ -71,8 +71,8 @@ import org.opensense.core.sos.SosPhase
 
 /** Keeps the page in step with requests from outside, a running SOS, and what the head unit should send. */
 @Composable private fun Follow(model: OpenSenseViewModel, nav: Nav, car: CarNow) {
-    val request by model.routeRequest.collectAsStateWithLifecycle()
-    LaunchedEffect(request) { request?.let { nav.open(it); model.routeRequest.value = null } }
+    val request by model.routeRequest.collectAsStateWithLifecycle(); val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(request) { request?.let { model.routeRequest.value = null; if (it.startsWith("go:")) { val to = model.habits.value.let { h -> if (it == "go:home") h.home else h.work }; if (to.isBlank()) nav.open("habits") else if (!context.directionsTo(to)) model.said.tryEmit("No maps app is available.") } else nav.open(it) } }
     val sos by Sos.state.collectAsStateWithLifecycle()
     LaunchedEffect(sos.phase) {
         when (sos.phase) {
@@ -112,8 +112,8 @@ internal fun shotFor(route: String, car: CarNow, room: Room): Shot? = if (room.w
 }
 private fun picture(route: String, car: CarNow, room: Room, dark: Boolean): Pose? {
     val shot = shotFor(route, car, room) ?: return null
-    val wheel = if (shot == Shot.WARNINGS) car.alerts.firstOrNull()?.wheel?.tyre else null
-    return (if (wheel != null) Shot.wheel(wheel, room.window) else if (shot == Shot.WARNINGS && car.alerts.firstOrNull()?.kind != AlertKind.TYRE) Shot.CAR.pose(room.window).with { if (room.phone) this[Pose.SHIFT_Y] += .10f } else shot.pose(room.window))
+    val wheel = if (shot == Shot.WARNINGS) car.alerts.firstOrNull()?.wheel?.tyre else null; val part = if (shot == Shot.WARNINGS) car.alerts.firstOrNull()?.part else null
+    return (if (part != null) part.shot.pose(room.window) else if (wheel != null) Shot.wheel(wheel, room.window) else if (shot == Shot.WARNINGS && car.alerts.firstOrNull()?.kind != AlertKind.TYRE) Shot.CAR.pose(room.window).with { if (room.phone) this[Pose.SHIFT_Y] += .10f } else shot.pose(room.window))
         .let { p -> if (route.startsWith("healthproblem")) problem(route, car)?.part?.organ?.let { o -> p.with { light(o); if (route.endsWith(":example")) fault(o, stop = true) } } ?: p else p }
         // The dial stands on the left then, so the car moves over.
         .let { p -> if (shot == Shot.DRIVE && room.beside && car.health?.rpm != null) p.with { this[Pose.SHIFT_X] = if (room.flat) -.31f else -.37f } else p }
@@ -134,7 +134,10 @@ private fun picture(route: String, car: CarNow, room: Room, dark: Boolean): Pose
     val aim = remember(route, car, room, dark) { picture(route, car, room, dark) }
     SideEffect { if (aim != null) last = aim }
     val before = nav.stack.getOrNull(nav.stack.size - 2)
-    val pose = (aim ?: last).let { here -> if (leaving > 0 && before != null) picture(before, car, room, dark)?.let { here.towards(it, leaving * .35f) } ?: here else here }
+    // Played on the first screen only, and only when the car comes or goes while you look.
+    var move by remember { mutableStateOf<Move?>(null) }; var near by remember { mutableStateOf(car.near) }
+    LaunchedEffect(car.near) { if (near != car.near) { near = car.near; move = if (quiet) null else if (car.near) Move.WAKE else Move.TURN; while (true) { val now = move ?: break; delay(now.millis); move = now.next } } }
+    val pose = (aim ?: last).let { here -> if (leaving > 0 && before != null) picture(before, car, room, dark)?.let { here.towards(it, leaving * .35f) } ?: here else here }.let { here -> move?.takeIf { nav.name == "car" }?.on(here, room.window) ?: here }
 
     val tabs = nav.tab != null || tablet && nav.name in Nav.PANE
     val rail = when (room.window) { Window.PHONE_SIDEWAYS -> 78.dp; Window.TABLET_SIDEWAYS -> 92.dp; else -> 0.dp }
@@ -143,7 +146,7 @@ private fun picture(route: String, car: CarNow, room: Room, dark: Boolean): Pose
         if (nav.name == "car") RangeNumeral(room)
         if (nav.name == "record") Road(room)
         if (nav.name == "find" && room.window == Window.PHONE) Around(room)
-        CarStage(stage, shot ?: Shot.CAR, room.window, pose, shot != null, when { route == "car" && car.near -> carLabels(room); shot == Shot.CLIMATE && car.rearAir -> listOf(PinLabel(Pin.REAR_AIR, "Rear AC", C.ice, 6)); else -> emptyList() }, Modifier.fillMaxSize())
+        CarStage(stage, shot ?: Shot.CAR, room.window, pose, shot != null, millis = move?.pace ?: 650, labels = when { move != null && nav.name == "car" -> emptyList(); route == "car" && car.near -> carLabels(room); shot == Shot.CLIMATE && car.rearAir -> listOf(PinLabel(Pin.REAR_AIR, "Rear AC", C.ice, 6)); else -> emptyList() }, modifier = Modifier.fillMaxSize())
         if (shot != null && room.beside) Box(Modifier.fillMaxHeight().fillMaxWidth(.6f).turnsCar(stage, tilt = true))
         if (nav.name == "doors") DoorLabels(room)
         val saved = rememberSaveableStateHolder()
@@ -172,7 +175,7 @@ private fun picture(route: String, car: CarNow, room: Room, dark: Boolean): Pose
         "garage" -> GarageScreen(model); "fuel" -> FuelScreen(model); "fueladd" -> FuelForm(model, detail); "reminders" -> RemindersScreen(model); "reminderadd" -> ReminderForm(model, detail)
         "papers" -> PapersScreen(model); "owner" -> OwnerScreen(model); "find" -> FindScreen(model)
         "sos" -> SosScreen(model); "count" -> CountdownScreen(); "running" -> RunningScreen(model); "sosset" -> SosSetupScreen(model)
-        "settings" -> SettingsScreen(model); "notify" -> NotificationsScreen(model); "link" -> ConnectionScreen(model); "backup" -> BackupScreen(model)
+        "settings" -> SettingsScreen(model); "notify" -> NotificationsScreen(model); "link" -> ConnectionScreen(model); "backup" -> BackupScreen(model); "habits" -> HabitsScreen(model)
         "health" -> HealthScreen(model); "healthcheck" -> CompareScreen(model); "healthpart" -> PartScreen(); "healthlist" -> HealthListScreen(); "healthalerts" -> HealthAlertsScreen(model); "healthproblem" -> ProblemScreen(model, detail)
     }
 }

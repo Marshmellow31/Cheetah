@@ -2,6 +2,34 @@
 
 Older entries below use the project's first name, OpenSense.
 
+## 2 January 2027 — 0.7.0 The new screens (not released)
+
+The approved "Next version" designs, built.
+
+- **Climate** has one large dial, and one tap for Cool down, Clear glass or My usual. The first press of
+  My usual keeps what is set now. Each waits for the car to confirm a step before it sends the next.
+- **Habits** (Settings → Habits): get in, drive, get out. Each has its own switch. On from the start: the
+  starting sound, spoken warnings, a break reminder every 2 hours, a word about open doors and lights.
+  Off until asked for: climate, trips, directions, louder with speed, parked place, parking timer.
+- **Drive** has Home, Work, Petrol and Parking, bigger keys, and one line for what matters most.
+- **Notification** while connected shows range, temperature, fan and sound, with Cooler, Warmer and Rear AC.
+- **SOS** shows the message before you press Send, and can hand it to WhatsApp or another app.
+- **First start** says on one screen what stays on the phone, and asks for Bluetooth only.
+- **3D car:** wakes up when the phone joins, blinks and goes dark when it leaves, turns to the open door, and
+  the camera drops back with speed.
+- "Delete everything" also removes the two addresses and the usual climate.
+
+**Connection:** the whole app is joined to a simulated head unit and must send it the same messages, button by
+button and after a dropped connection, as 0.6.2, the release seen working in the car (`LinkTest`). A second test does
+this with every habit switched on (`HabitsLinkTest`). A habit that fails can no longer end the connection.
+
+**Verified:** 228 automated tests, lint and the release build pass: every button pressed and every screen fitting
+without scrolling in four window sizes. The APK (version code 11) has the same package, key and permissions as
+0.6.2. The car's new moves were drawn with the app's own renderer and looked at.
+
+**Not verified:** anything here in a real car. That is: the climate buttons, every habit, the spoken warnings over
+the car's sound, and the notification buttons while driving.
+
 ## 1 January 2027 — 0.6.2 Easier to install, real speed, easier dial
 
 **Play Protect.** People could not install 0.6.1: "App blocked to protect your device". The only

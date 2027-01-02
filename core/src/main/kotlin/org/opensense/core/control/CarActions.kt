@@ -46,9 +46,24 @@ class CarActions(private val scope: CoroutineScope, private val vehicle: () -> L
     fun resetEcoSense() = ask(Control.OTHER, Unit, null) { resetEcoSense() }
     fun nextBand() = ask(Control.OTHER, Unit, null) { nextRadioBand() }
     fun storePreset(position: Int) = ask(Control.OTHER, Unit, null) { storeRadioPreset(position) }
-    fun clear() { jobs.values.toList().forEach { it.cancel() }; jobs.clear(); mutable.value = Requests() }
+    private var preset: Job? = null; private var presetSpeaks = false
+    /** Asks for everything in [want] that is not so yet, one thing after the other. Anything the user presses meanwhile ends it. */
+    fun climate(want: ClimatePreset) {
+        preset?.cancel()
+        preset = scope.launch { for ((control, step) in want.steps()) {
+            val now = vehicle().climate ?: return@launch; val present = reading(control, now)
+            // A switch this car does not report is left alone.
+            if (present == null || present == want.wants(control)) continue
+            presetSpeaks = true; try { step() } finally { presetSpeaks = false }
+            requests.first { control !in it.waiting }
+            if (reading(control, vehicle().climate ?: return@launch) != want.wants(control) && requests.value.problem != null && "confirm" !in requests.value.problem!!) return@launch
+        } }
+    }
+    private fun reading(control: Control, a: org.opensense.core.model.LiveClimate): Any? = when (control) { Control.TEMPERATURE -> a.target; Control.FAN -> a.fanLevel; Control.VENT -> a.mode; Control.AC -> a.ac; Control.AUTO -> a.auto; Control.ECON -> a.econ; Control.RECIRCULATE -> a.recirculate; else -> a.rear }
+    fun clear() { preset?.cancel(); jobs.values.toList().forEach { it.cancel() }; jobs.clear(); mutable.value = Requests() }
 
     private fun ask(control: Control, value: Any, reading: ((LiveVehicle) -> Any?)?, gather: Boolean = false, send: CarControls.() -> CommandStatus) {
+        if (!presetSpeaks && control <= Control.REAR) preset?.cancel()
         jobs.remove(control)?.cancel()
         mutable.update { Requests(it.waiting + (control to value)) }
         jobs[control] = scope.launch {
@@ -56,7 +71,7 @@ class CarActions(private val scope: CoroutineScope, private val vehicle: () -> L
             var status = controls().send(); var tries = 1
             while ((status == CommandStatus.RATE_LIMITED || status == CommandStatus.BUSY) && tries++ < 6) { delay(retry); status = controls().send() }
             val problem = when (status) {
-                CommandStatus.QUEUED -> if (reading == null || withTimeoutOrNull(confirm) { readings.first { reading(it) == value } } != null) null else "Sent, but the car hasn’t confirmed it."
+                CommandStatus.QUEUED -> if (reading == null || confirmed(reading, value)) null else "Sent, but the car hasn’t confirmed it."
                 CommandStatus.BUSY -> "The head unit is busy. Try again in a moment."
                 else -> "The car isn’t ready for that yet."
             }
@@ -64,6 +79,17 @@ class CarActions(private val scope: CoroutineScope, private val vehicle: () -> L
             mutable.update { Requests(it.waiting - control, problem) }
         }
     }
+    /** The head unit moves the fan and the temperature one step at a time. While the reading still moves, the car is working on it. */
+    private suspend fun confirmed(reading: (LiveVehicle) -> Any?, value: Any): Boolean {
+        var last = reading(vehicle())
+        repeat(MOST_STEPS) {
+            val next = withTimeoutOrNull(confirm) { listOf(readings.map(reading).first { it == value || it != last }) } ?: return false
+            if (next[0] == value) return true
+            last = next[0]
+        }
+        return false
+    }
+    private companion object { const val MOST_STEPS = 30 }
     private val ClimateSwitch.control get() = when (this) {
         ClimateSwitch.AC -> Control.AC; ClimateSwitch.AUTO -> Control.AUTO; ClimateSwitch.ECON -> Control.ECON
         ClimateSwitch.RECIRCULATE -> Control.RECIRCULATE; ClimateSwitch.REAR -> Control.REAR

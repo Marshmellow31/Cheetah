@@ -12,6 +12,8 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.opensense.app.sos.Sos
 import org.opensense.app.sos.SosService
+import org.opensense.core.control.ClimatePreset
+import org.opensense.core.control.isSet
 import org.opensense.core.sos.SosPhase
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
@@ -24,21 +26,43 @@ import org.robolectric.android.controller.ServiceController
     private fun shows(text: String) = compose.onAllNodes(hasText(text, substring = true) or hasContentDescription(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
 
     @Test fun temperatureFanAirAndSwitches() { open(phone); go("climate"); assertTrue(shows("31° outside"))
-        compose.onNodeWithContentDescription("Temperature").performTouchInput { val r = width * 110 / 342f; click(Offset(width / 2f, height * 124 / 136f - r)) }; settle()
+        compose.onNodeWithContentDescription("Temperature").performTouchInput { val r = width * 150 / 350f; click(Offset(width / 2f, height * 166 / 190f - r)) }; settle()
         assertEquals("the top of the dial is the middle of 17 to 32", 24.5, vehicle().climate!!.target!!, .5)
-        compose.onNodeWithContentDescription("Temperature").performTouchInput { val r = width * 110 / 342f; val y = height * 124 / 136f; swipe(Offset(width / 2f, y - r), Offset(width / 2f + r * .92f, y - r * .39f), 400) }; settle()
+        compose.onNodeWithContentDescription("Temperature").performTouchInput { val r = width * 150 / 350f; val y = height * 166 / 190f; swipe(Offset(width / 2f, y - r), Offset(width / 2f + r * .92f, y - r * .39f), 400) }; settle()
         assertTrue("dragged to ${vehicle().climate!!.target}", vehicle().climate!!.target!! > 28)
         // Near its ends the dial runs up and down, where a drag was once not noticed at all.
-        compose.onNodeWithContentDescription("Temperature").performTouchInput { val r = width * 110 / 342f; val y = height * 124 / 136f; swipe(Offset(width / 2f - r, y - 2), Offset(width / 2f - r * .97f, y - r * .24f), 300) }; settle()
+        compose.onNodeWithContentDescription("Temperature").performTouchInput { val r = width * 150 / 350f; val y = height * 166 / 190f; swipe(Offset(width / 2f - r, y - 2), Offset(width / 2f - r * .97f, y - r * .24f), 300) }; settle()
         assertEquals("straight up from the cold end", 18.2, vehicle().climate!!.target!!, .6)
-        compose.onNodeWithContentDescription("Temperature").performTouchInput { val r = width * 110 / 342f; val y = height * 124 / 136f; down(Offset(width / 2f, y - r)); moveTo(Offset(width / 2f + r * .2f, y - r * .1f)); moveTo(Offset(width / 2f + r * 1.5f, y - 1)); up() }; settle()
+        compose.onNodeWithContentDescription("Temperature").performTouchInput { val r = width * 150 / 350f; val y = height * 166 / 190f; down(Offset(width / 2f, y - r)); moveTo(Offset(width / 2f + r * .2f, y - r * .1f)); moveTo(Offset(width / 2f + r * 1.5f, y - 1)); up() }; settle()
         assertEquals("off the line, still held", 32.0, vehicle().climate!!.target!!, .1)
         (1..7).forEach { tap("Fan $it"); assertEquals(it, vehicle().climate!!.fanLevel) }; tap("Fan off"); assertEquals(0, vehicle().climate!!.fanLevel)
         listOf("Face", "Both", "Feet", "Feet, glass", "Glass").forEachIndexed { i, name -> tap(name); assertEquals(name, i + 1, vehicle().climate!!.mode) }
         fun all() = vehicle().climate!!.let { listOf(it.ac, it.auto, it.econ, it.recirculate, it.rear) }
         listOf("AC", "Auto", "Eco", "Recirculate", "Rear AC").forEachIndexed { i, name -> val before = all(); tap(name); assertEquals(name, before.mapIndexed { k, on -> if (k == i) !on!! else on }, all()) }
         assertTrue("the blower at the back has its own knob", shows("Turn on the blower at the third row")) }
-    @Test fun theMediaBarControlsAndOpensMedia() { listOf("car", "climate").forEach { from -> open(phone); go(from); tap("Pause"); assertEquals(false, vehicle().media!!.playing); compose.onAllNodes(hasClickAction() and hasText("98.3", substring = true))[0].performClick(); settle(); assertTrue("from $from", shows("Volume")); close() } }
+    @Test fun theMediaBarControlsAndOpensMedia() { open(phone); go("car"); tap("Pause"); assertEquals(false, vehicle().media!!.playing); compose.onAllNodes(hasClickAction() and hasText("98.3", substring = true))[0].performClick(); settle(); assertTrue(shows("Volume")) }
+    @Test fun climateSaysWhatIsOnAndOpensMedia() { open(phone); go("climate"); assertTrue(shows("98.3 FM")); tap("Media"); assertTrue(shows("Volume")); tap("Climate"); assertTrue(shows("Cool down")) }
+    @Test fun oneTapSetsTheWholeClimate() { open(phone); go("climate"); val was = ClimatePreset.of(vehicle().climate)!!; tap("My usual"); assertTrue("kept the first time", shows("Saved as your usual"))
+        tap("Cool down"); settle(6_000); assertTrue("${vehicle().climate}", ClimatePreset.COOL.isSet(vehicle().climate)); tap("Clear glass"); settle(6_000); assertTrue("${vehicle().climate}", ClimatePreset.CLEAR.isSet(vehicle().climate)); tap("My usual"); settle(6_000); assertTrue("${vehicle().climate}", was.isSet(vehicle().climate))
+        assertNull("the demo never reaches the real car", org.opensense.app.storage.SettingsStore(app).habits.value.usual) }
+    @Test fun habitsAreKept() { open(phone); val h = { org.opensense.app.storage.SettingsStore(app).habits.value }; go("habits:drive"); tap("Remind me to take a break"); assertFalse(h().breaks); tap("Say warnings aloud"); assertFalse(h().aloud); tap("Say warnings aloud"); assertTrue(h().aloud); assertEquals("an example is spoken", "Rear left door is open", model.hub.voice.last)
+        tap("Get out"); tap("Parking timer"); assertTrue(h().timer); tap("Get in"); tap("Car starts with"); tap("USB"); assertEquals(1, org.opensense.app.storage.SettingsStore(app).startSource)
+        tap("Record the trip"); assertTrue("asked with a reason first", shows("Location, all the time")); tap("Not now"); assertFalse(h().trip)
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_BACKGROUND_LOCATION); tap("Record the trip"); assertTrue(h().trip) }
+    @Test fun theWayHomeIsOneTap() { open(phone); go("drive"); tap("Home"); assertTrue("asked once", shows("Where to?")); compose.onNodeWithContentDescription("Home address").performTextInput("12 Lake Road"); tap("Save"); while (shadowOf(app).nextStartedActivity != null) Unit
+        assertEquals("12 Lake Road", model.habits.value.home); tap("Home"); assertEquals("google.navigation:q=12%20Lake%20Road", shadowOf(app).nextStartedActivity.dataString); tap("Petrol"); assertEquals("geo:0,0?q=petrol+pump", shadowOf(app).nextStartedActivity.dataString); tap("Parking"); assertEquals("geo:0,0?q=parking", shadowOf(app).nextStartedActivity.dataString)
+        model.routeRequest.value = "go:home"; settle(); assertEquals("google.navigation:q=12%20Lake%20Road", shadowOf(app).nextStartedActivity.dataString) }
+    @Test fun deletingEverythingTakesTheAddressesToo() { open(phone); model.changeHabits { copy(home = "12 Lake Road", work = "Office", directions = true) }; go("backup"); tap("Delete everything"); compose.onAllNodesWithText("Delete everything").let { it[it.fetchSemanticsNodes().size - 1] }.performClick(); settle(2_000); val h = org.opensense.app.storage.SettingsStore(app).habits.value; assertEquals("", h.home + h.work); assertFalse(h.directions) }
+    @Test fun theFirstStartAsksAndGoesOn() { open(phone, demo = false); model.routeRequest.value = "welcome"; settle(); assertTrue(shows("no internet access at all")); shadowOf(app).grantPermissions(*model.bluetooth.requiredPermissions(), Manifest.permission.POST_NOTIFICATIONS); tap("Connect my car"); assertTrue(shows("Start the car")) }
+
+    // ---- Notifications about getting out ----
+    private fun notes() = shadowOf(org.opensense.app.Notices.manager(app)).allNotifications.map { it.extras.getCharSequence("android.title").toString() to it }
+    private fun press(note: android.app.Notification, label: String) { val button = note.actions.first { it.title == label }.actionIntent; org.opensense.app.NoticeReceiver().onReceive(app, shadowOf(button).savedIntent); settle() }
+    @Test fun whatWasLeftOpenIsToldAndPutAway() { open(phone, demo = false); shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS); org.opensense.app.Notices.left(app, listOf("Rear left door"), true)
+        assertEquals(setOf("Rear left door was open", "Your lights were still on"), notes().map { it.first }.toSet()); press(notes().first { "door" in it.first }.second, "It’s closed"); assertEquals(listOf("Your lights were still on"), notes().map { it.first }) }
+    @Test fun theParkingTimerCallsAndStops() { open(phone, demo = false); shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS); val alarms = shadowOf(app.getSystemService(android.app.AlarmManager::class.java)); org.opensense.app.Notices.askTimer(app); press(notes().single().second, "1 hour")
+        assertTrue(notes().single().first, notes().single().first.startsWith("Parking until")); val alarm = alarms.scheduledAlarms.single { shadowOf(it.operation).savedIntent.action == "OVER" }; val ahead = (alarm.triggerAtTime - System.currentTimeMillis()) / 60_000; assertTrue("$ahead", ahead in 44..45)
+        org.opensense.app.NoticeReceiver().onReceive(app, shadowOf(alarm.operation).savedIntent); assertTrue(notes().single().first, "of parking left" in notes().single().first); org.opensense.app.Notices.askTimer(app); press(notes().single().second, "30 min"); press(notes().single().second, "Stop the timer"); assertTrue(alarms.scheduledAlarms.none { shadowOf(it.operation).savedIntent.action == "OVER" }); assertTrue(notes().isEmpty()) }
     @Test fun aVariantWithoutTyreSensorsSaysSo() { open(phone, demo = false); model.profile = org.opensense.core.model.VehicleProfile("W7"); settle(); go("tyres"); assertTrue(shows("built without tyre sensors")) }
     @Test fun theWordsBesideASwitchWorkToo() { open(phone); go("notify"); val was = model.garage.data.value.warnings.service; compose.onNodeWithText("Service due").performTouchInput { click() }; Thread.sleep(200); settle(); assertEquals(!was, model.garage.data.value.warnings.service) }
     @Test fun aDriveOfNoDistanceIsNotKept() { val drive = { km: Double -> org.opensense.core.model.LiveEcoSense(40, null, km, null, null, null, null, null, null, null, null) }; open(phone, demo = false); val had = model.memory.drives.value.size

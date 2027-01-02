@@ -24,6 +24,8 @@ class TripService : Service(), LocationListener {
     companion object {
         val state = MutableStateFlow(RecordingTrip())
         fun permitted(context: Context) = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        /** Also while Cheetah is closed. Before Android 10 there was no difference. */
+        fun always(context: Context) = permitted(context) && (Build.VERSION.SDK_INT < 29 || context.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED)
         fun start(context: Context) { context.startForegroundService(Intent(context, TripService::class.java)) }
         fun stop(context: Context) { context.startService(Intent(context, TripService::class.java).setAction("STOP")) }
     }

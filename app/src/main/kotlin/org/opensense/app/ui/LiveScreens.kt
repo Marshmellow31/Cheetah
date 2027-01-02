@@ -10,9 +10,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.SpanStyle
@@ -22,10 +24,13 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import org.opensense.app.OpenSenseViewModel
 import org.opensense.app.sos.Sos
 import org.opensense.car3d.Window
 import org.opensense.core.alerts.AlertKind
+import org.opensense.core.control.BreakTimer
+import org.opensense.core.control.Destination
 import org.opensense.core.model.*
 import org.opensense.core.sos.SosPhase
 import java.time.temporal.ChronoUnit
@@ -266,7 +271,19 @@ private fun economy(v: LiveVehicle) = v.economy?.let { "$it km/l" } ?: "—"
     val warning = car.alerts.firstOrNull { it.urgent && it.key !in model.hidden }
     // Only with an engine speed that was compared with the dashboard.
     val rev = car.health?.takeIf { it.rpm != null }
-    val key: @Composable (Ic, String, Modifier, Boolean, () -> Unit) -> Unit = { icon, label, m, solid, go -> Box(m.tap(RoundedCornerShape(30.dp), enabled = can, onClick = go).background(if (solid && can) C.ink else C.card).semantics { contentDescription = label }, Alignment.Center) { Glyph(icon, 42.dp, if (!can) C.faint else if (solid) C.ground else C.ink, 1.8f) } }
+    val driven by model.hub.breakDue.collectAsStateWithLifecycle(); val context = LocalContext.current; val habits by model.habits.collectAsStateWithLifecycle(); var asking by remember { mutableStateOf<Destination?>(null) }
+    fun way(to: Destination) { val address = if (to == Destination.HOME) habits.home else habits.work; if (address.isBlank()) asking = to else if (!context.directionsTo(address)) model.said.tryEmit("No maps app is available.") }
+    val none = { found: Boolean -> if (!found) model.said.tryEmit("No maps app is available.") }
+    // One line, for what matters most: a warning, then a break, then the music. A new song or station shows for a moment first.
+    var heard by remember { mutableStateOf(car.nowPlaying) }; val fresh = car.nowPlaying != null && car.nowPlaying != heard && warning?.stop != true
+    LaunchedEffect(car.nowPlaying) { if (heard != null) delay(4_000); heard = car.nowPlaying }
+    val line: @Composable (Modifier, TextAlign) -> Unit = { m, align -> val rest = driven
+        if (fresh) Txt(car.nowPlaying.orEmpty(), m, 22, Medium, align = align, max = 1) else if (warning == null && rest != null) Row(m.tap(label = "Not now") { model.hub.laterBreak() }.heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Glyph(Ic.CUP, 26.dp, C.amber); Txt("${count((rest / BreakTimer.HOUR).toInt(), "hour")} driving. Time for a break?", size = 20, weight = Medium, color = C.amber, max = 2) }
+        else Txt(warning?.title ?: car.nowPlaying ?: car.status, m, 22, Medium, if (warning == null) C.ink else if (warning.stop) C.red else C.amber, align = align, max = 1) }
+    val tiles: @Composable (Modifier) -> Unit = { m -> val tile: @Composable (Ic, String, () -> Unit) -> Unit = { icon, name, go -> Column(m.tap(RoundedCornerShape(26.dp), onClick = go).background(C.card), Arrangement.spacedBy(6.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Glyph(icon, 27.dp); Txt(name, size = 15, weight = Bold, max = 1) } }
+        tile(Ic.HOME, "Home") { way(Destination.HOME) }; tile(Ic.WORK, "Work") { way(Destination.WORK) }; tile(Ic.FUEL, "Petrol") { none(context.petrolNearby()) }; tile(Ic.PIN, "Parking") { none(context.parkingNearby()) } }
+    asking?.let { Addresses(model) { asking = null } }
+    val key: @Composable (Ic, String, Modifier, Boolean, () -> Unit) -> Unit = { icon, label, m, solid, go -> Box(m.tap(RoundedCornerShape(30.dp), enabled = can, onClick = go).background(if (solid && can) C.ink else C.card).semantics { contentDescription = label }, Alignment.Center) { Glyph(icon, 40.dp, if (!can) C.faint else if (solid) C.ground else C.ink, 1.8f) } }
     val keys: @Composable (Modifier) -> Unit = { m -> key(Ic.PREV, "Previous", m, false) { model.actions.skip(false) }; key(if (car.playing == true) Ic.PAUSE else Ic.PLAY, if (car.playing == true) "Pause" else "Play", m, true) { model.actions.play(car.playing != true) }; key(Ic.SKIP, "Next", m, false) { model.actions.skip(true) } }
     if (room.beside) Row(Modifier.fillMaxSize().padding(20.dp), Arrangement.spacedBy(20.dp)) {
         RoundBtn(Ic.CLOSE, "Leave drive view", size = 64.dp, back = C.card) { nav.back() }
@@ -274,9 +291,10 @@ private fun economy(v: LiveVehicle) = v.economy?.let { "$it km/l" } ?: "—"
         // With the dial the car has the middle, and the words stand above and below it.
         Column(Modifier.weight(1f).fillMaxHeight().padding(vertical = if (rev != null) 6.dp else 0.dp), if (rev != null) Arrangement.Top else Arrangement.Center, if (rev != null) Alignment.CenterHorizontally else Alignment.Start) {
             if (rev == null) { Big(speed, (room.height.value * .54f).toInt().coerceAtMost(330), line = .95f, max = 1); Txt("km/h, $left km left", size = 20, color = C.muted); hint() } else { Txt("$left km left", size = 20, color = C.muted); Spacer(Modifier.weight(1f)) }
-            if (warning != null) Txt(warning.title, Modifier.padding(top = 10.dp), 20, Medium, if (warning.stop) C.red else C.amber, max = 1)
-            Txt(car.nowPlaying ?: car.status, Modifier.padding(top = 10.dp), 20, Medium, if (warning != null) C.muted else C.ink, max = 1)
+            line(Modifier.padding(top = 10.dp), TextAlign.Start)
         }
+        // With the dial a phone held sideways has no width left for these.
+        if (rev == null || !room.flat) Column(Modifier.width(96.dp).fillMaxHeight(), Arrangement.spacedBy(10.dp)) { tiles(Modifier.fillMaxWidth().weight(1f)) }
         Column(Modifier.width(132.dp).fillMaxHeight(), Arrangement.spacedBy(12.dp)) { keys(Modifier.fillMaxWidth().weight(1f)) }
     } else Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().height(84.dp).padding(horizontal = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -285,10 +303,10 @@ private fun economy(v: LiveVehicle) = v.economy?.let { "$it km/l" } ?: "—"
         }
         Column(Modifier.fillMaxWidth().padding(top = room.fraction(20)), horizontalAlignment = Alignment.CenterHorizontally) { if (rev != null) RevDial(speed, rev, minOf(room.width * .76f, room.height * .42f), car.limits.health.shift && warning?.stop != true) else Big(speed, (room.width.value * .55f).toInt().coerceAtMost(420), line = .95f, max = 1); if (rev == null) Txt("km/h", size = 20, color = C.muted); hint() }
         Spacer(Modifier.weight(1f))
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 20.dp), Arrangement.spacedBy(12.dp)) {
-            if (warning != null) Txt(warning.title, Modifier.fillMaxWidth(), 22, Medium, if (warning.stop) C.red else C.amber, align = TextAlign.Center, max = 1)
-            Txt(car.nowPlaying ?: car.status, Modifier.fillMaxWidth(), if (warning != null) 18 else 22, Medium, if (warning != null) C.muted else C.ink, align = TextAlign.Center, max = 1)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { keys(Modifier.weight(1f).height(if (room.window == Window.TABLET) 150.dp else 108.dp)) }
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to Color.Transparent, .3f to C.ground)).padding(horizontal = 16.dp).padding(bottom = 20.dp), Arrangement.spacedBy(12.dp)) { val tall = room.window == Window.TABLET
+            line(Modifier.fillMaxWidth().padding(horizontal = 8.dp), TextAlign.Center)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { tiles(Modifier.weight(1f).height(if (tall) 110.dp else 84.dp)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { keys(Modifier.weight(1f).height(if (tall) 140.dp else 96.dp)) }
         }
     }
 }

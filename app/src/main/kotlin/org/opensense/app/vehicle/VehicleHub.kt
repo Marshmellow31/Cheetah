@@ -6,8 +6,10 @@ import android.os.SystemClock
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import org.opensense.app.CarWidget
+import org.opensense.app.NoticeReceiver
 import org.opensense.app.Notices
 import org.opensense.app.garage.PhoneSpeed
+import org.opensense.app.garage.TripService
 import org.opensense.app.storage.GarageStore
 import org.opensense.app.storage.SettingsStore
 import org.opensense.bluetooth.HeadUnits
@@ -18,6 +20,7 @@ import org.opensense.core.diagnostics.DiagnosticCode
 import org.opensense.core.diagnostics.DiagnosticLog
 import org.opensense.core.model.HealthSetup
 import org.opensense.core.protocol.MediaAction
+import org.opensense.core.protocol.VehicleCommands
 import org.opensense.core.session.*
 
 /** How long each step of the present connection took, in milliseconds. */
@@ -31,6 +34,8 @@ class VehicleHub private constructor(private val app: Context) {
             instance ?: VehicleHub(context.applicationContext).also { instance = it }
         }
         private const val FILL_UP_KM = 150
+        /** A connection that returns this soon only dropped for a moment: the trip goes on. */
+        private const val GONE = 60_000L; private const val READY = 60_000L
         private val SOURCE_ACTIONS = mapOf(0 to MediaAction.IPOD, 1 to MediaAction.USB, 2 to MediaAction.AUX, 3 to MediaAction.BLUETOOTH, 4 to MediaAction.RADIO, 5 to MediaAction.CD)
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -59,6 +64,16 @@ class VehicleHub private constructor(private val app: Context) {
     private val mutableSteps = MutableStateFlow(LinkSteps())
     val steps = mutableSteps.asStateFlow()
     private val startSound = StartSound { store.startSource }
+    // ---- Habits: what happens by itself when you get in, drive and get out ----
+    val voice = Voice(app)
+    private val climateOnce = OncePerDrive(); private val directionsOnce = OncePerDrive(); private val tripOnce = OncePerDrive(); private val breaks = BreakTimer(); private val louder = SpeedVolume(VehicleCommands.MAX_VOLUME); private val lastWords = LastWords()
+    private val mutableDriven = MutableStateFlow<Long?>(null)
+    /** How long you have been driving, once a break is due; null otherwise. */
+    val breakDue = mutableDriven.asStateFlow()
+    fun laterBreak() { breaks.later(SystemClock.elapsedRealtime()); mutableDriven.value = null; Notices.clearRest(app) }
+    private var ending: Job? = null
+    /** This trip was started by the car and not by the user, so it also ends with the car. */
+    private var ownTrip = false
     /** The user disconnected on purpose: stay off until they connect again or rejoin the car. */
     private var declined = false
 
@@ -92,7 +107,9 @@ class VehicleHub private constructor(private val app: Context) {
     private suspend fun watch() {
         val tracker = AlertTracker(); val raised = mutableSetOf<String>()
         var fillChecked = false; var shown: Any? = null
-        startSound.begin(SystemClock.elapsedRealtime())
+        val from = SystemClock.elapsedRealtime(); startSound.begin(from); climateOnce.begin(from); directionsOnce.begin(from); louder.begin()
+        ending?.cancel(); extra { startTrip() }; if (directionsOnce.take()) extra { offerDirections() }
+        var follow: (() -> Unit)? = null; val said = mutableSetOf<String>()
         try {
             while (true) {
                 PhoneSpeed.forgetOld(); val v = connection.state.value.vehicle.let { car -> PhoneSpeed.kmh.value?.let { car.copy(speed = it) } ?: car }; val now = System.currentTimeMillis(); val limits = limits()
@@ -102,6 +119,16 @@ class VehicleHub private constructor(private val app: Context) {
                     is StartSound.Step.Switch -> SOURCE_ACTIONS[step.source]?.let { connection.engine.media(it) }
                     null -> Unit
                 }
+                val habits = store.habits.value; val clock = SystemClock.elapsedRealtime()
+                val usual = habits.usual
+                if (habits.climate && usual != null && clock - from < READY && ClimatePreset.of(v.climate) != null && climateOnce.take()) actions.climate(usual)
+                // The screens follow the speed themselves; this is for driving with the phone in a pocket.
+                val want = habits.louder && mayFollow(); if (want && follow == null) follow = PhoneSpeed.follow(app) else if (!want) { follow?.invoke(); follow = null }
+                louder.step(v.speed.takeIf { PhoneSpeed.kmh.value != null }, v.media, habits.louder, clock)?.let { connection.engine.volume(it) }
+                lastWords.heard(v, clock)
+                val rest = breaks.tick(clock, v.speed.takeIf { PhoneSpeed.kmh.value != null }) && habits.breaks
+                if (rest) extra { Notices.rest(app, 2, habits.aloud); if (habits.aloud) voice.say("You have been driving for two hours. Time for a break?") }
+                mutableDriven.value = if (breaks.due && habits.breaks) breaks.driven(clock) else null
                 val range = v.range
                 if (range != null && !fillChecked) {
                     fillChecked = true
@@ -111,15 +138,32 @@ class VehicleHub private constructor(private val app: Context) {
                 memory.rememberStation(v.media)
                 val alerts = CarAlerts.of(v, limits, store.pressureUnit, memory.health.value.takeIf { it.on }?.normal)
                 val change = tracker.update(alerts, now)
-                (change.raise + change.update).forEach { Notices.alert(app, it, v.moving); raised += it.key }
+                (change.raise + change.update).forEach { Notices.alert(app, it, v.moving); raised += it.key
+                    if (habits.aloud) it.aloud?.let { words -> if (said.add(it.key)) extra { voice.say(words) } } }
                 // With the engine off nothing can be said about it, so its findings stay until they are put away.
-                change.clear.forEach { if (!it.startsWith("health") || v.health?.settled == true) Notices.clearAlert(app, it); raised -= it }
+                change.clear.forEach { if (!it.startsWith("health") || v.health?.settled == true) Notices.clearAlert(app, it); raised -= it; said -= it }
                 val summary = listOf(v.range, v.doors, v.tyres, v.tyreAlerts, v.economy, v.service, v.parkLamp)
                 if (summary != shown) { shown = summary; memory.remember(v, now); CarWidget.refresh(app) }
                 delay(2_000)
             }
-        } finally { startSound.end(SystemClock.elapsedRealtime()); raised.filter { it.startsWith("door") || it == "lights" }.forEach { Notices.clearAlert(app, it) }; CarWidget.refresh(app) }
+        } finally { val end = SystemClock.elapsedRealtime(); startSound.end(end); climateOnce.end(end); directionsOnce.end(end); extra { follow?.invoke() }; extra { voice.close() }; mutableDriven.value = null; Notices.clearRest(app)
+            raised.filter { it.startsWith("door") || it == "lights" }.forEach { Notices.clearAlert(app, it) }; CarWidget.refresh(app) }
     }
+
+    /** For what is only a convenience: if it fails, the connection to the car goes on. */
+    private inline fun extra(work: () -> Unit) { runCatching(work) }
+    /** Android lets a closed app see the speed or record a trip only with Location allowed all the time. */
+    private fun mayFollow() = TripService.always(app)
+    private fun startTrip() { tripOnce.begin(SystemClock.elapsedRealtime()); if (store.habits.value.trip && !TripService.state.value.active && mayFollow() && tripOnce.take()) ownTrip = runCatching { TripService.start(app) }.isSuccess }
+    private fun offerDirections() { val h = store.habits.value; if (!h.directions) return
+        val now = java.time.LocalDateTime.now(); val to = likelyDestination(now.dayOfWeek, now.hour) ?: return
+        if ((if (to == Destination.HOME) h.home else h.work).isNotBlank()) Notices.directions(app, to) }
+    /** The phone has left the car: say what was left open, and round off the trip unless it comes back in a moment. */
+    private fun gone() { val h = store.habits.value
+        val left = lastWords.left(SystemClock.elapsedRealtime()); Notices.clearDirections(app)
+        Notices.left(app, if (h.doors) left.open.map { it.label } else emptyList(), h.lamps && left.lamps)
+        if (h.timer) Notices.askTimer(app)
+        ending?.cancel(); if (!ownTrip) tripOnce.end(SystemClock.elapsedRealtime()) else ending = scope.launch { delay(GONE); ownTrip = false; tripOnce.end(SystemClock.elapsedRealtime()); if (TripService.state.value.active) runCatching { TripService.stop(app) } } }
 
     fun connect(id: String) { declined = false; stopDemo(); connection.connect(id); keepRunning() }
     fun disconnect() { declined = true; connection.disconnect() }
@@ -137,9 +181,11 @@ class VehicleHub private constructor(private val app: Context) {
     fun carArrived(device: BluetoothDevice) {
         if (!HeadUnits.isHeadUnit(app, device)) return
         declined = false
+        // Only in the seconds after this message from Android may a closed app start recording.
+        extra { ending?.cancel(); startTrip(); NoticeReceiver.stopTimer(app); Notices.clearLeft(app) }
         if (store.autoConnect && connection.connectAutomatically(device)) keepRunning()
     }
     fun isCar(device: BluetoothDevice) = HeadUnits.isHeadUnit(app, device)
-    fun carLeft(device: BluetoothDevice) = connection.headUnitLeft(device)
+    fun carLeft(device: BluetoothDevice) { if (isCar(device)) extra { gone() }; connection.headUnitLeft(device) }
     private fun keepRunning() { if (connection.state.value.inProgress) VehicleService.start(app) }
 }

@@ -77,7 +77,8 @@ establish that a particular head unit accepts those messages.
 - Leaving the foreground, disconnecting, changing profile or starting simulation
   closes the real socket and clears its data. Old jobs cannot close a newer socket.
 - Writes are serialized through a bounded queue; delayed work is capped. User
-  controls have a 300 ms rate limit. No automatic reconnect/control replay.
+  controls have a 300 ms rate limit. Nothing pressed is replayed after a reconnect. Since 0.6.2 the chosen
+  starting source, and since 0.7.0 the usual climate if switched on, are sent once per drive.
 - New-format alignment failure closes the session; the parser does not guess a
   frame boundary. The initial socket boundary still needs capture corroboration.
 - Device names are visible only in the local paired-device picker. No identifiers,

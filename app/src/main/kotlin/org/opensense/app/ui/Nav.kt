@@ -31,11 +31,11 @@ import androidx.compose.runtime.saveable.Saver
     fun open(route: String) { if (route.substringBefore(':') in KNOWN) { if (at != route) { stack = listOf("car"); PARENT[route.substringBefore(':')]?.let { go(it) }; go(route) } } }
     companion object {
         val TAB = mapOf("car" to "car", "climate" to "cabin", "media" to "cabin", "trips" to "trips", "garage" to "garage")
-        val KNOWN = TAB.keys + setOf("welcome", "connect", "doors", "tyres", "warnings", "radio", "drive", "record", "trip", "eco", "fuel", "fueladd", "reminders", "reminderadd", "papers", "owner", "find", "sos", "count", "running", "sosset", "settings", "notify", "link", "backup", "health", "healthcheck", "healthpart", "healthlist", "healthalerts", "healthproblem")
+        val KNOWN = TAB.keys + setOf("welcome", "connect", "doors", "tyres", "warnings", "radio", "drive", "record", "trip", "eco", "fuel", "fueladd", "reminders", "reminderadd", "papers", "owner", "find", "sos", "count", "running", "sosset", "settings", "notify", "link", "backup", "health", "healthcheck", "healthpart", "healthlist", "healthalerts", "healthproblem", "habits")
         private val PARENT = mapOf("trip" to "trips", "record" to "trips", "eco" to "trips", "radio" to "media", "fuel" to "garage", "fueladd" to "garage", "reminders" to "garage", "reminderadd" to "garage", "papers" to "garage", "owner" to "garage", "find" to "garage",
-            "healthcheck" to "health", "healthpart" to "health", "healthlist" to "health", "healthalerts" to "health", "healthproblem" to "health")
+            "healthcheck" to "health", "healthpart" to "health", "healthlist" to "health", "healthalerts" to "health", "healthproblem" to "health", "habits" to "settings")
         /** Shown next to the garage on a tablet instead of taking over the screen. */
-        val PANE = setOf("fuel", "fueladd", "reminders", "reminderadd", "papers", "owner", "find", "settings", "notify", "link", "sosset", "backup")
+        val PANE = setOf("fuel", "fueladd", "reminders", "reminderadd", "papers", "owner", "find", "settings", "notify", "link", "sosset", "backup", "habits")
         val Saver = Saver<Nav, ArrayList<String>>({ ArrayList(it.stack) }, { Nav(it) })
     }
 }

@@ -9,7 +9,7 @@ An independent, native Android app for Mahindra XUV500 owners. One 3D car stays 
 
 Cheetah was first called OpenSense, so its package name is still `org.opensense.app`. It is unofficial and is not affiliated with Mahindra or the original BlueSense developers.
 
-**Status: 0.6.2 · stable release.** A free, maintainable replacement for the newer
+**Status: 0.7.0 · in testing; 0.6.2 is the newest stable release.** A free, maintainable replacement for the newer
 BlueSense app on compatible XUV500s, with live readings, media and climate.
 **It connects to a real 2018 XUV500 W7 since 29 December 2026 and shows its readings.** Other
 cars are unconfirmed; see [which XUV500 has what](docs/compatibility.md).
@@ -44,7 +44,7 @@ full handoff, remaining issues and validation boundaries.
 | Demo car and app screens | Implemented | A demo that answers like the car, on phones and tablets, upright and sideways |
 | Bluetooth discovery / service inspection | Implemented; physical radio validation pending | Permission-aware Classic discovery and standard SDP |
 | Private ownership tools | Implemented | Fuel diary, reminders, records, documents/manual, parking, GPS trips and assistance; [scope](docs/phone-feature-parity.md) |
-| Local validation | Passing | 137 JVM tests, including one that presses every button in four window sizes and one that fails if a screen needs scrolling; release build timed on a phone |
+| Local validation | Passing | 225 JVM tests, including one that presses every button in four window sizes and one that fails if a screen needs scrolling; release build timed on a phone |
 | Public CI / development APK | Check latest run | [Android checks](https://github.com/Marshmellow31/Cheetah/actions/workflows/android.yml) builds/tests/lints and provides `Cheetah-debug`; old artifact is historical |
 | Real head-unit compatibility | One car | Readings arrive from a 2018 W7; firmware and other cars still to be recorded |
 | Vehicle controls | Experimental implementation | Media and HVAC; effects need parked hardware confirmation |
@@ -59,6 +59,11 @@ proof. Neither original app was installed or executed during this investigation.
 - **Cabin:** climate (AC, econ, auto, recirculate, rear, fan, air direction, temperature) and
   media (sources, play, tracks, hold to run through a track, volume, bands, six stations).
   The car can start on Bluetooth, or another source you choose, instead of the radio.
+- **One tap climate:** Cool down, Clear glass, or your own usual setting.
+- **Habits (0.7.0), each with its own switch:** when you get in, set your climate, choose the sound, record the
+  trip, offer directions; while you drive, warnings said aloud, a break reminder, louder as you go faster;
+  when you get out, a word about an open door or lights left on, the parked place, a parking timer.
+  Tested in the demo and by tests, not yet in a car.
 - **Trips:** recorded GPS trips, EcoSense scores per driver.
 - **Garage:** fuel log, reminders by date or distance, papers, owner details, find my car,
   petrol nearby, favourite places, backup and restore.
@@ -72,7 +77,7 @@ proof. Neither original app was installed or executed during this investigation.
 Every control of the newer original app has a counterpart here, except photos of the owner and
 car, account sync and posting to social networks. [The list](docs/phone-feature-parity.md).
 
-**Confirmed on one car only.** The app connects when the phone joins a head unit named MAHINDRA or XUV500, or when you pick one in Settings → Connection. Startup/status messages are automatic; supported media/HVAC commands are user-triggered. A foreground service keeps the connection running with the screen off. Readings clear when the session ends or nothing valid arrives for 20 seconds. See [what matches the originals and what remains](docs/live-integration.md).
+**Confirmed on one car only.** The app connects when the phone joins a head unit named MAHINDRA or XUV500, or when you pick one in Settings → Connection. Startup/status messages are automatic; media and climate commands are sent when you press something, and by the habits you switched on (the starting sound is on from the start). A foreground service keeps the connection running with the screen off. Readings clear when the session ends or nothing valid arrives for 20 seconds. See [what matches the originals and what remains](docs/live-integration.md).
 
 The two research targets are the original `com.visteon` app, version `0.46`, and `com.contus.mahindra.xuv500`, version `3.5`. Use the research documentation for evidence and provenance; package names alone do not authenticate a publisher. Neither original app needs to be installed to build or run Cheetah.
 
